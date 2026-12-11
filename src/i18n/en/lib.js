@@ -554,6 +554,8 @@ export default {
   'Fichas que calculam sozinhas, mesa virtual com mapa, chamada de voz e sessão ao vivo. Grátis para a mesa inteira, com as regras do seu sistema.': 'Sheets that calculate on their own, a virtual table with a map, voice calls and live sessions. Free for the whole table, with your system\'s rules.',
   'Links do rodapé': 'Footer links',
   'Privacidade': 'Privacy',
-  'Última atualização: 6 de dezembro de 2026': 'Last updated: December 6, 2026',
   'Não foi possível compartilhar a tela.': 'Could not share the screen.',
+  'Última atualização: 11 de dezembro de 2026': 'Last updated: December 11, 2026',
+  'Quantidade: {n}': 'Quantity: {n}',
+  'Este personagem é de 5e. Use uma mesa com o modelo Fantasia 5e para importar.': 'This character is from 5e. Use a table with the Fantasia 5e template to import it.',
 };

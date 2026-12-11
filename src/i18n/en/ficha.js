@@ -578,4 +578,6 @@ export default {
   '🔒 Privada': '🔒 Private',
   '🔒 Próximo:': '🔒 Next:',
   '🛡 +{valor} vida temp': '🛡 +{valor} temp health',
+  'Este personagem é de 5e. Use uma mesa com o modelo Fantasia 5e para importar.': 'This character is from 5e. Use a table with the Fantasia 5e template to import it.',
+  'Importar ficha de um arquivo .json (também personagem do Foundry, 5e)': 'Import a sheet from a .json file (Foundry 5e characters too)',
 };

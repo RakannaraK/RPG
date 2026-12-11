@@ -1,5 +1,8 @@
 import { useRef, useState } from 'react'
 import { gravarImportacao, prepararImportacao } from '../../lib/fichaBanco'
+import { supabase } from '../../lib/supabase'
+import { carregarSistemaCompleto } from '../../lib/carregarSistemaCompleto'
+import { ehAtorFoundry, foundryParaPortatil } from '../../lib/importarFoundry'
 import Modal, { FecharModal } from '../ui/Modal'
 import Botao from '../ui/Botao'
 import { t } from '../../i18n'
@@ -31,7 +34,12 @@ export default function ImportarFicha({ mesaId, donoId, onImportada, className =
     if (!file) return
     setOcupado(true); setErro('')
     try {
-      setPlano(await prepararImportacao(JSON.parse(await file.text()), mesaId))
+      let json = JSON.parse(await file.text())
+      if (ehAtorFoundry(json)) {
+        const { data } = await supabase.from('sistemas').select('id').eq('mesa_id', mesaId).maybeSingle()
+        json = foundryParaPortatil(json, data?.id ? await carregarSistemaCompleto(data.id).catch(() => null) : null)
+      }
+      setPlano(await prepararImportacao(json, mesaId))
     } catch (err) {
       setErro(err.message || t('Arquivo inválido.'))
     } finally {
@@ -62,7 +70,7 @@ export default function ImportarFicha({ mesaId, donoId, onImportada, className =
       <button
         type="button" onClick={() => inputRef.current?.click()} disabled={ocupado}
         className={className || 'text-sm px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors disabled:opacity-50'}
-        title={t('Importar ficha de um arquivo .json')}
+        title={t('Importar ficha de um arquivo .json (também personagem do Foundry, 5e)')}
       >
         {ocupado && !plano ? t('Lendo…') : rotulo}
       </button>

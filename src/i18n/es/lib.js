@@ -554,6 +554,8 @@ export default {
   'Fichas que calculam sozinhas, mesa virtual com mapa, chamada de voz e sessão ao vivo. Grátis para a mesa inteira, com as regras do seu sistema.': 'Hojas que calculan solas, mesa virtual con mapa, llamada de voz y sesión en vivo. Gratis para toda la mesa, con las reglas de tu sistema.',
   'Links do rodapé': 'Enlaces del pie de página',
   'Privacidade': 'Privacidad',
-  'Última atualização: 6 de dezembro de 2026': 'Última actualización: 6 de diciembre de 2026',
   'Não foi possível compartilhar a tela.': 'No se pudo compartir la pantalla.',
+  'Última atualização: 11 de dezembro de 2026': 'Última actualización: 11 de diciembre de 2026',
+  'Quantidade: {n}': 'Cantidad: {n}',
+  'Este personagem é de 5e. Use uma mesa com o modelo Fantasia 5e para importar.': 'Este personaje es de 5e. Usa una mesa con la plantilla Fantasia 5e para importarlo.',
 };

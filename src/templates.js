@@ -2,6 +2,8 @@
 // Cada `dados` é um sistema serializado (mesmo formato do export) e é
 // instanciado pelo MESMO caminho do import (desserializar + RPC atômica).
 // O mestre ajusta tudo depois de criar.
+import { FANTASIA_5E } from './templates/fantasia5e'
+
 export const TEMPLATES_SISTEMA = [
   {
     id: 'd20',
@@ -80,5 +82,11 @@ export const TEMPLATES_SISTEMA = [
         { id: 'c0000000-0000-4000-8000-000000000003', nome: 'Charme', ordem: 2, regra_rolagem: { tipo: 'fixo', valor: 0 } },
       ],
     },
+  },
+  {
+    id: 'fantasia5e',
+    nome: FANTASIA_5E.sistema.nome,
+    descricao: 'Atributos, perícias, salvaguardas, proficiência, 12 classes e 9 raças do SRD 5.1 (licença CC-BY 4.0).',
+    dados: FANTASIA_5E,
   },
 ]

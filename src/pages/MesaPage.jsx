@@ -34,6 +34,7 @@ import BaixarMesa from '../components/mesa/BaixarMesa'
 import BannerConvidado from '../components/mesa/BannerConvidado'
 import BauGrupo from '../components/mesa/BauGrupo'
 import AnuncioMesa from '../components/mesa/AnuncioMesa'
+import PainelDiscord from '../components/mesa/PainelDiscord'
 import { linkDeConvite } from '../lib/convite'
 import Botao from '../components/ui/Botao'
 import Modal, { FecharModal } from '../components/ui/Modal'
@@ -751,6 +752,7 @@ export default function MesaPage() {
                 <PainelLimites mesaId={id} isGestor={isGestor} />
                 {/* F51 — anunciar na Comunidade e responder pedidos de vaga */}
                 {isGestor && !arquivada && <AnuncioMesa mesaId={id} />}
+                {isGestor && !arquivada && <PainelDiscord mesaId={id} />}
                 {/* F45 — qualquer membro leva a sua cópia (o RLS decide o que vai) */}
                 <BaixarMesa mesaId={id} nome={mesa?.nome} />
 

@@ -7,7 +7,7 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 
 - Site de fichas de RPG + mesa virtual. React + Vite, JavaScript puro (sem TypeScript), Tailwind v3, Supabase (Postgres, RLS, Realtime, Storage), three + cannon-es (dados 3D), Vitest.
 - Publicado: GitHub `RakannaraK/RPG`, deploy no Render a partir do `main`. Último commit de fase no ar: `fd7c86f` (F67), enviado em 2026-11-19.
-- Números da última conferência: 1135 testes passando, lint 0 erros (108 avisos antigos), build ok.
+- Números da última conferência: 1144 testes passando, lint 0 erros (108 avisos antigos), build ok.
 - Todos os SQLs de `sql/` até `fase68_responsavel_no_combate.sql` já foram rodados no Supabase.
 - Fases recentes (spec de cada uma em `docs/`, com seção "Como ficou"):
   - F52 redesign completo (componentes em `src/components/ui/`).
@@ -23,6 +23,7 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 - F67 PUBLICADA (2026-11-19, `fd7c86f`, `docs/FASE67_BUSCA_ESCUDO_TURN.md`): busca do Ctrl+K dentro das mesas (fichas, itens, baú, verbetes; SQL `fase67_busca_no_conteudo.sql` rodado e testado por papel), Relógios e Overlay do Escudo no padrão, e TURN da Cloudflare por Edge Function (`supabase/functions/turn-credenciais/index.js`, que o dono publica pelo painel).
 - F69 PUBLICADA (2026-12-11, `bcc597a`): itens de código do lançamento — página inicial nova, termos e privacidade, "esqueci minha senha" + `/nova-senha`, "como conheceu" no cadastro, contato por `VITE_DISCORD_URL`/`VITE_CONTATO_EMAIL`, prévia de link (`public/og.png` + tags com `%VITE_SITE_URL%`, padrão em `vite.config.js`), `sql/painel_lancamento.sql` (só leitura; em 11/12 deu tudo zero). Detalhes em `docs/FASE69_LANCAMENTO.md`.
 - F70 PUBLICADA (2026-12-11; `docs/FASE70_MESA_DO_GRUPO.md`), inspirada no Syncord: chamada com "Modo mesa" (mestre na cabeceira, que vem de `membros_mesa` e não da presença; faixa no celular; escolha em `dp-chamada-modo`), "Tela" (compartilhar tela pelo mesmo transmissor de vídeo, sem som), clicar no quadro amplia; rolagens dentro do chat (`hooks/useRolagensMesa.js`, `linhaDoTempo` em `lib/chatMesa.js`); "Instalar o app" (`lib/instalarApp.js`, `ui/ComoInstalar.jsx`, no menu e na pergunta "Funciona no celular?"). Conferido no navegador com servidor de tempo real simulado (`page.routeWebSocket`). Análise de concorrência e propostas em `docs/ANALISE_CONCORRENCIA_2026-12.md`.
+- F71 PUBLICADA (2026-12-11; `docs/FASE71_DISCORD_E_MODELOS.md`), propostas da análise de concorrência: rolagens no canal do Discord por webhook (`sql/fase71_discord_webhook.sql` rodado e testado por papel; envio pelo banco com `pg_net`, o link só o gestor lê; `PainelDiscord.jsx` na aba Membros); modelo "Fantasia 5e (SRD 5.1)" (`src/templates/fantasia5e.js`, sem a marca D&D, atribuição CC-BY na descrição; criação real testada); "Entrar com Discord" (só com `VITE_LOGIN_DISCORD=1`); importar personagem 5e do Foundry pelo "Importar ficha" (`lib/importarFoundry.js`). Guias para o dono: `docs/PLAY_STORE.md`, `docs/DISCORD_ATIVIDADE.md`.
 - F68 (2026-11-19): o responsável por uma criatura privada no combate (F53) lê os itens e os atributos dela enquanto o combate está ativo (`sql/fase68_responsavel_no_combate.sql`, rodado e testado). Detalhes no fim de `docs/FASE67_BUSCA_ESCUDO_TURN.md`.
   - O limite de uso de 5 horas do plano interrompe os executores. Rodar 2 ou 3 de cada vez e retomar pelo id com SendMessage.
 
@@ -80,7 +81,7 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 ## Pendências (em ordem)
 
 0. LANÇAMENTO: seguir `docs/PLANO_LANCAMENTO.md`, seção 3. Os itens de código já foram feitos na F69. Faltam os do dono: "Restore project" no Supabase (estava pausado em 06/12), domínio, SMTP próprio (depois, pôr o nome do provedor na `PrivacidadePage`), `VITE_DISCORD_URL` e `VITE_CONTATO_EMAIL` no Render, convidado anônimo, beta fechado com login real. Revisar os textos de termos e privacidade (não são parecer jurídico). Data sugerida: 11/01/2027.
-0b. Dono: escolher a ordem das propostas de `docs/ANALISE_CONCORRENCIA_2026-12.md`, seção 3 (recomendado antes do lançamento: rolagens no Discord por webhook, entrar com Discord, modelos prontos começando pelo D&D 5e SRD). Testar a F70 com contas reais: tela e modo mesa entre dois navegadores.
+0b. Dono: ligar o login com Discord (passos no fim de `docs/FASE71_DISCORD_E_MODELOS.md`); Play Store quando houver domínio (`docs/PLAY_STORE.md`; teste fechado de 14 dias com 12 testadores precisa começar até ~25/12 para sair no lançamento); decidir modelos de Ordem Paranormal e Tormenta20 na revisão jurídica. Testar com contas reais: tela e modo mesa (F70), webhook num canal de verdade, importar um ator real do Foundry.
 1. Usuário: testar F57–F60 com contas reais em dois navegadores — atmosfera e som chegando ao jogador, ferramenta Efeito (tecla E), "Efeito visual" no combate, "Efeito visual no mapa" na habilidade.
 2. Usuário: teste clicado do combate em área (F53) com login real.
 3. Usuário: ligar "Allow anonymous sign-ins" no Supabase (convidado da F47).

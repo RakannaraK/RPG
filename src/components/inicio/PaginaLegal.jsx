@@ -35,7 +35,7 @@ export default function PaginaLegal({ titulo, children }) {
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
         <h1 className="text-3xl font-bold text-ink">{titulo}</h1>
-        <p className="mt-2 text-sm text-ink-dim">{t('Última atualização: 6 de dezembro de 2026')}</p>
+        <p className="mt-2 text-sm text-ink-dim">{t('Última atualização: 11 de dezembro de 2026')}</p>
         {children}
         <p className="mt-10 text-base leading-relaxed text-ink-dim">
           {t('Dúvidas sobre este documento: fale com a gente pelo contato no rodapé.')}

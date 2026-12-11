@@ -486,4 +486,5 @@ export default {
   'Salvando...': 'Saving...',
   'Serviço de envio de e-mail: recebe o seu endereço para mandar a confirmação do cadastro e o link de nova senha.': 'Email delivery service: receives your address to send the sign-up confirmation and the new password link.',
   'Ver como instalar': 'See how to install',
+  'Discord: se você entrar com o Discord, recebemos dele o seu nome, e-mail e avatar. Se o mestre ligar as rolagens no Discord, o seu apelido na mesa, a rolagem, o rótulo e o resultado vão para o canal escolhido por ele.': 'Discord: if you sign in with Discord, we receive your name, email and avatar from it. If the GM turns on rolls in Discord, your nickname at the table, the roll, its label and the result go to the channel they chose.',
 }

@@ -41,6 +41,7 @@ export default function PrivacidadePage() {
           <li>{t('Serviço de envio de e-mail: recebe o seu endereço para mandar a confirmação do cadastro e o link de nova senha.')}</li>
           <li>{t('Google: as fontes do site e, na chamada, um servidor público que ajuda a conectar os participantes (os dois recebem o seu endereço IP).')}</li>
           <li>{t('YouTube: só quando a mesa toca uma trilha. O vídeo é incorporado do YouTube, que pode gravar cookies próprios no seu navegador.')}</li>
+          <li>{t('Discord: se você entrar com o Discord, recebemos dele o seu nome, e-mail e avatar. Se o mestre ligar as rolagens no Discord, o seu apelido na mesa, a rolagem, o rótulo e o resultado vão para o canal escolhido por ele.')}</li>
         </Lista>
         <P>{t('Não vendemos dados. Não há anúncios.')}</P>
       </Secao>

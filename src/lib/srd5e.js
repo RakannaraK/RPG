@@ -63,7 +63,7 @@ export function criaturaParaArquivo(c, sistema = null) {
   return {
     ...FORMATO_FICHA,
     exportado_em: new Date(0).toISOString(),
-    sistema: { nome: 'D&D 5e (SRD 5.1)' },
+    sistema: { nome: 'Fantasia 5e (SRD 5.1)' },
     ficha: {
       nome_personagem: c.nome,
       nivel: 1,

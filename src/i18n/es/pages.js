@@ -486,4 +486,5 @@ export default {
   'Salvando...': 'Guardando...',
   'Serviço de envio de e-mail: recebe o seu endereço para mandar a confirmação do cadastro e o link de nova senha.': 'Servicio de envío de correo: recibe tu dirección para enviar la confirmación del registro y el enlace para crear una contraseña nueva.',
   'Ver como instalar': 'Ver cómo instalar',
+  'Discord: se você entrar com o Discord, recebemos dele o seu nome, e-mail e avatar. Se o mestre ligar as rolagens no Discord, o seu apelido na mesa, a rolagem, o rótulo e o resultado vão para o canal escolhido por ele.': 'Discord: si entras con Discord, recibimos de él tu nombre, correo y avatar. Si el máster activa las tiradas en Discord, tu apodo en la mesa, la tirada, la etiqueta y el resultado van al canal que eligió.',
 }

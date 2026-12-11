@@ -270,4 +270,7 @@ export default {
   'Tela de {nome}': 'Pantalla de {nome}',
   'Toque em Compartilhar.': 'Toca Compartir.',
   'Toque no menu ⋮.': 'Toca el menú ⋮.',
+  'Entrar com Discord': 'Entrar con Discord',
+  'Erro ao entrar com o Discord. Tente novamente.': 'No se pudo entrar con Discord. Inténtalo de nuevo.',
+  'ou': 'o',
 }

@@ -2,10 +2,13 @@ import { useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { faltaConfirmar, traduzirErroAuth } from '../../lib/erroAuth'
 import { t, tx } from '../../i18n'
+import Botao from '../ui/Botao'
 import Captcha, { CHAVE_CAPTCHA } from './Captcha'
 
+const DISCORD = import.meta.env.VITE_LOGIN_DISCORD === '1'
+
 export default function LoginForm() {
-  const { login, reenviarConfirmacao, pedirNovaSenha } = useAuth()
+  const { login, entrarComDiscord, reenviarConfirmacao, pedirNovaSenha } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -44,6 +47,12 @@ export default function LoginForm() {
   }
 
   function voltar() { setEsqueci(false); setLinkEnviado(false); setError(''); setTimeout(() => refEsqueci.current?.focus(), 0) }
+
+  async function entrarDiscord() {
+    setError('')
+    try { await entrarComDiscord() }
+    catch (err) { setError(traduzirErroAuth(err) || t('Erro ao entrar com o Discord. Tente novamente.')) }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -96,6 +105,14 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {DISCORD && (
+        <div className="space-y-5">
+          <Botao type="button" variante="contorno" tamanho="lg" className="w-full" onClick={entrarDiscord}>
+            {t('Entrar com Discord')}
+          </Botao>
+          <div className="flex items-center gap-3 text-xs text-ink-dim" aria-hidden="true"><span className="flex-1 h-px bg-border" />{t('ou')}<span className="flex-1 h-px bg-border" /></div>
+        </div>
+      )}
       <div>
         <label htmlFor="login-email" className="block text-sm font-medium text-purple-200 mb-1.5">{t('Email')}</label>
         <input

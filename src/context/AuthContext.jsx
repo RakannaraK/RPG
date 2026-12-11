@@ -54,6 +54,12 @@ export function AuthProvider({ children }) {
     if (error) throw error
   }
 
+  /** Precisa do provedor Discord ligado no Supabase e do site em URL Configuration. */
+  async function entrarComDiscord() {
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: window.location.origin + '/' } })
+    if (error) throw error
+  }
+
   async function trocarSenha(senha) {
     const { error } = await supabase.auth.updateUser({ password: senha })
     if (error) throw error
@@ -65,7 +71,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, login, register, reenviarConfirmacao, pedirNovaSenha, trocarSenha, logout }}>
+    <AuthContext.Provider value={{ session, loading, login, register, reenviarConfirmacao, pedirNovaSenha, entrarComDiscord, trocarSenha, logout }}>
       {children}
     </AuthContext.Provider>
   )

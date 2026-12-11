@@ -4,9 +4,11 @@ import { traduzirErroAuth } from '../../lib/erroAuth'
 import { Link } from 'react-router-dom'
 import { ORIGENS_CADASTRO } from '../../lib/origemCadastro'
 import { t } from '../../i18n'
+import Botao from '../ui/Botao'
 import Captcha, { CHAVE_CAPTCHA } from './Captcha'
 import Selo from '../marca/Selo'
 
+const DISCORD = import.meta.env.VITE_LOGIN_DISCORD === '1'
 const ORIGENS = ORIGENS_CADASTRO
 const ROTULOS_ORIGEM = () => ({
   instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', discord: 'Discord',
@@ -14,7 +16,7 @@ const ROTULOS_ORIGEM = () => ({
 })
 
 export default function RegisterForm({ onSwitchToLogin }) {
-  const { register } = useAuth()
+  const { register, entrarComDiscord } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -24,6 +26,12 @@ export default function RegisterForm({ onSwitchToLogin }) {
   const [loading, setLoading] = useState(false)
   const [captcha, setCaptcha] = useState(null)
   const [versaoCaptcha, setVersaoCaptcha] = useState(0)
+
+  async function entrarDiscord() {
+    setError('')
+    try { await entrarComDiscord() }
+    catch (err) { setError(traduzirErroAuth(err) || t('Erro ao entrar com o Discord. Tente novamente.')) }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -74,6 +82,14 @@ export default function RegisterForm({ onSwitchToLogin }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {DISCORD && (
+        <div className="space-y-5">
+          <Botao type="button" variante="contorno" tamanho="lg" className="w-full" onClick={entrarDiscord}>
+            {t('Entrar com Discord')}
+          </Botao>
+          <div className="flex items-center gap-3 text-xs text-ink-dim" aria-hidden="true"><span className="flex-1 h-px bg-border" />{t('ou')}<span className="flex-1 h-px bg-border" /></div>
+        </div>
+      )}
       <div>
         <label htmlFor="reg-email" className="block text-sm font-medium text-purple-200 mb-1.5">{t('Email')}</label>
         <input

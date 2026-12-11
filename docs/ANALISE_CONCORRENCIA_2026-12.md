@@ -23,7 +23,7 @@ O que mais pesa é o **ERPG**. Ele faz quase tudo o que fazemos e já está dent
 - **Voz e vídeo dentro da mesa**, sem Discord. Agora também com tela compartilhada e "modo mesa" (F70).
 - **Paredes, portas e luz** no mapa. O ERPG só mostra névoa.
 - **Qualquer sistema sem programar**, com fórmulas.
-- **Comunidade** para publicar sistema, ficha, criatura, extensão e arte, que já existe.
+- **Comunidade** para publicar sistema, ficha, criatura, extensão e arte, e para anunciar mesa procurando jogador. Isso já existe.
 - **Três idiomas** (português, inglês e espanhol).
 - **Entrar na mesa sem criar conta**. Só funciona depois que o dono ligar o login anônimo no Supabase (pendência do lançamento).
 
@@ -37,7 +37,7 @@ Os itens estão em ordem de prioridade: primeiro o que traz mais gente pelo meno
 | 2 | **Modelos prontos de Ordem Paranormal, Tormenta20 e D&D 5e** | É o que o jogador procura primeiro. Hoje temos 3 modelos genéricos e o bestiário do D&D 5e | Médio: montar cada sistema no nosso próprio editor. D&D 5e pelo SRD, que é de licença aberta (CC-BY). OP e T20 só com regras e cálculos, sem copiar texto dos livros | Confirmar na revisão jurídica |
 | 3 | **Entrar com Discord** | Um clique em vez de e-mail e senha. Combina com o item 1 | Pequeno no código | Criar o app no portal de desenvolvedor do Discord e colar as chaves no Supabase |
 | 4 | **App na Play Store**, empacotando o site que já existe | Quem procura "ficha de RPG" na loja não nos acha | Pequeno no código, depois do domínio próprio (o app fica preso ao domínio) | Conta de desenvolvedor Google (US$ 25, paga uma vez) e o domínio |
-| 5 | **"Procurar mesa"**: vitrine de mesas abertas recrutando jogadores | Traz jogador novo que ainda não tem grupo | Médio | Nada |
+| 5 | ~~**"Procurar mesa"**~~: **já existe** desde a F51 (o mestre anuncia a mesa na Comunidade e responde pedidos de vaga). Falta só divulgar | Traz jogador novo que ainda não tem grupo | Nenhum | Nada |
 | 6 | **Importar ficha e mapa** de Foundry, Owlbear ou Roll20 | Ajuda a trazer quem já joga em outro lugar | Grande: cada formato é diferente | Nada. Deixar para depois do lançamento |
 | 7 | **Atividade de Discord**: a mesa aberta dentro da call | É o maior trunfo do ERPG | Grande: exige aprovação do Discord e outro modo de login | Conta e aprovação no Discord. Só vale a pena depois de ter usuários |
 
@@ -47,6 +47,18 @@ Já feito na F70, inspirado no Syncord:
 - compartilhar tela;
 - rolagens dentro do chat;
 - botão "Instalar o app".
+
+Andamento em 11/12/2026 (F71, `docs/FASE71_DISCORD_E_MODELOS.md`):
+
+| # | Situação |
+|---|---|
+| 1 | Feito. Banco pronto; o mestre cola o link na aba Membros |
+| 2 | Feito o modelo "Fantasia 5e (SRD 5.1)", sem a marca D&D. Ordem Paranormal e Tormenta20 esperam a revisão jurídica |
+| 3 | Feito. Aparece quando o dono ligar o Discord no Supabase e criar `VITE_LOGIN_DISCORD=1` no Render |
+| 4 | Passo a passo em `docs/PLAY_STORE.md`. Depende do domínio e da conta Google |
+| 5 | Já existia (F51) |
+| 6 | Importar personagem 5e do Foundry pelo "Importar ficha". Owlbear e Roll20 não exportam personagem de graça |
+| 7 | O que exige está em `docs/DISCORD_ATIVIDADE.md`. Fica para depois do lançamento |
 
 ## 4. Recomendação
 
