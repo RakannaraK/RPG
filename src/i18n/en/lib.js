@@ -555,4 +555,5 @@ export default {
   'Links do rodapé': 'Footer links',
   'Privacidade': 'Privacy',
   'Última atualização: 6 de dezembro de 2026': 'Last updated: December 6, 2026',
+  'Não foi possível compartilhar a tela.': 'Could not share the screen.',
 };

@@ -82,8 +82,16 @@ export function agruparMensagens(mensagens = [], janelaMs = 5 * 60 * 1000) {
     const ant = mensagens[i - 1]
     const novoDia = !ant || dia(ant.created_at) !== dia(m.created_at)
     const sussurroMudou = !ant || (ant.para?.length > 0) !== (m.para?.length > 0)
-    const inicioGrupo = novoDia || sussurroMudou || ant.autor_id !== m.autor_id
+    const inicioGrupo = novoDia || sussurroMudou || ant.tipo !== m.tipo || ant.autor_id !== m.autor_id
       || Date.parse(m.created_at) - Date.parse(ant.created_at) > janelaMs
     return { m, inicioGrupo, novoDia }
   })
+}
+
+/** F70.B — mensagens e rolagens numa linha só, por created_at (empate: mensagens primeiro, ordem original). */
+export function linhaDoTempo(mensagens = [], rolagens = []) {
+  return [
+    ...mensagens.map(m => ({ ...m, tipo: 'mensagem' })),
+    ...rolagens.map(r => ({ ...r, tipo: 'rolagem' })),
+  ].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
 }

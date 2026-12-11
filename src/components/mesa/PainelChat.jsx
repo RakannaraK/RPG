@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMembrosMesa } from '../../hooks/useMembrosMesa'
 import { useRolagem } from '../../hooks/useRolagem'
-import { agruparMensagens, destinatarios, interpretarEntrada, opcoesDestino, rotuloSussurro, TAMANHO_MAX_MENSAGEM } from '../../lib/chatMesa'
+import { useRolagensMesa } from '../../hooks/useRolagensMesa'
+import { naturalD20 } from '../../lib/natural'
+import { descreverResultado } from '../../lib/resolutionEngine'
+import { agruparMensagens, linhaDoTempo, destinatarios, interpretarEntrada, opcoesDestino, rotuloSussurro, TAMANHO_MAX_MENSAGEM } from '../../lib/chatMesa'
 import Avatar from '../ui/Avatar'
 import Botao from '../ui/Botao'
 import Icone from '../ui/Icone'
@@ -31,6 +34,7 @@ function hora(iso) {
 export default function PainelChat({ chat, mesaId, meuId, isGestor, podeFalar = true, podeRolar = true, sessaoId = null, className = 'h-[60vh]' }) {
   const { mensagens, indisponivel, enviar, apagar, marcarLidas } = chat
   const { membros, nomeDe, avatarDe } = useMembrosMesa(mesaId)
+  const rolagens = useRolagensMesa(mesaId)
   const { registrarRolagem, erro: erroRolagem } = useRolagem()
   const [texto, setTexto] = useState('')
   const [destino, setDestino] = useState('todos')
@@ -45,9 +49,10 @@ export default function PainelChat({ chat, mesaId, meuId, isGestor, podeFalar = 
   useEffect(() => {
     const el = listaRef.current
     if (el && noFimRef.current) el.scrollTop = el.scrollHeight
-  }, [mensagens.length])
+  }, [mensagens.length, rolagens.length])
 
   const opcoes = opcoesDestino(membros, meuId)
+  const linha = linhaDoTempo(mensagens, rolagens)
 
   async function aoEnviar() {
     const entrada = interpretarEntrada(texto)
@@ -86,14 +91,40 @@ export default function PainelChat({ chat, mesaId, meuId, isGestor, podeFalar = 
         className="flex-1 min-h-0 overflow-y-auto pr-1"
         aria-live="polite"
       >
-        {mensagens.length === 0 && (
+        {linha.length === 0 && (
           <li className="h-full flex flex-col items-center justify-center text-center px-6 py-10">
             <Ilustra nome="pergaminho" tamanho={56} className="opacity-80 mb-3" />
             <p className="text-ink font-medium">{t('Nenhuma mensagem ainda')}</p>
             <p className="text-ink-dim text-sm mt-1">{t('Diga oi para a mesa. Comece com')} <span className="font-mono text-ink">/r 1d20</span> {t('para rolar daqui.')}</p>
           </li>
         )}
-        {agruparMensagens(mensagens).map(({ m, inicioGrupo, novoDia }) => {
+        {agruparMensagens(linha).map(({ m, inicioGrupo, novoDia }) => {
+          if (m.tipo === 'rolagem') {
+            const natural = naturalD20(m.resultados?.dados || [])
+            const destaque = m.critico || natural === 'critico' ? 'critico' : natural === 'falha' ? 'falha' : null
+            return (
+              <li key={`r-${m.id}`} className="mt-1">
+                {novoDia && (
+                  <div className="flex items-center gap-3 my-3 text-xs text-ink-dim" role="separator">
+                    <span className="flex-1 h-px bg-border/70" />{dia(m.created_at)}<span className="flex-1 h-px bg-border/70" />
+                  </div>
+                )}
+                <div className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm border-l-2 ${destaque === 'critico' ? 'border-dice-500 bg-dice-700/10' : destaque === 'falha' ? 'border-harm/60 bg-harm/5' : 'border-border bg-raised/40'}`}>
+                  <Icone nome="dado" tamanho={16} className="shrink-0 text-dice-400" />
+                  <span className="min-w-0 flex-1 text-ink-dim break-words">
+                    {t('{nome} rolou {notacao}', { nome: m.autor_id === meuId ? t('Você') : nomeDe(m.autor_id), notacao: m.notacao })}
+                    {m.rotulo && <> · <span className="text-ink">{m.rotulo}</span></>}
+                    {destaque && <span className={`ml-2 text-xs font-bold uppercase ${destaque === 'critico' ? 'text-dice-400' : 'text-harm'}`}>{destaque === 'critico' ? (natural === 'critico' ? t('20 natural') : t('crítico')) : t('1 natural')}</span>}
+                  </span>
+                  {(() => {
+                    const desc = descreverResultado(m.resultado_estruturado)
+                    return <span className={`font-mono font-bold text-dice-400 leading-none tabular-nums ${desc ? 'text-sm' : 'text-lg'}`}>{desc?.texto ?? m.total}</span>
+                  })()}
+                  <span className="text-ink-dim text-xs tabular-nums shrink-0">{hora(m.created_at)}</span>
+                </div>
+              </li>
+            )
+          }
           const minha = m.autor_id === meuId
           const sussurro = rotuloSussurro(m, meuId, nomeDe)
           const nome = minha ? t('Você') : nomeDe(m.autor_id)
@@ -169,7 +200,7 @@ export default function PainelChat({ chat, mesaId, meuId, isGestor, podeFalar = 
             </Botao>
           </div>
           {(erro || erroRolagem) && <p className="aviso-erro !text-xs" role="alert">{erro || erroRolagem}</p>}
-          <p className="text-ink-dim text-xs">{t('Enter envia · Shift+Enter quebra linha · /r 2d6+3 rótulo rola no feed')}</p>
+          <p className="text-ink-dim text-xs">{t('Enter envia · Shift+Enter quebra linha · /r 2d6+3 rótulo rola dados')}</p>
         </div>
       ) : (
         <p className="text-ink-dim text-xs italic pt-3">{t('Mesa arquivada — o chat é só leitura.')}</p>

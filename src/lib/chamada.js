@@ -61,7 +61,7 @@ export function normalizarSinal(payload) {
 
 const texto = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
 
-/** Presence -> lista `{ id, usuarioId, nome, avatar, mic, cam }` sem repetição, até o teto. */
+/** Presence -> lista `{ id, usuarioId, nome, avatar, mic, cam, tela }` sem repetição, até o teto. */
 export function participantesDaPresenca(estado) {
   const lista = []
   if (!estado || typeof estado !== 'object') return lista
@@ -76,6 +76,7 @@ export function participantesDaPresenca(estado) {
       avatar: /^https?:\/\//.test(avatar) ? avatar : null,
       mic: m.mic !== false,
       cam: m.cam === true,
+      tela: m.tela === true,
     })
     if (lista.length >= MAX_PARTICIPANTES) break
   }

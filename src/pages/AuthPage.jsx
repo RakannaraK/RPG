@@ -6,6 +6,7 @@ import Marca from '../components/marca/Marca'
 import Botao from '../components/ui/Botao'
 import Icone from '../components/ui/Icone'
 import RodapeSite from '../components/inicio/RodapeSite'
+import ComoInstalar from '../components/ui/ComoInstalar'
 import { usePreferencias } from '../context/PreferenciasContext'
 import { IDIOMAS, idiomaAtual, t, trocarIdioma, tx } from '../i18n'
 
@@ -35,6 +36,7 @@ const perguntas = () => [
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login')
+  const [instalando, setInstalando] = useState(false)
   const cartao = useRef(null)
   const { reduzido } = usePreferencias()
   const navigate = useNavigate()
@@ -140,6 +142,9 @@ export default function AuthPage() {
               <details key={q} className="velino border border-border rounded-xl px-4 py-3">
                 <summary className="cursor-pointer font-medium text-ink min-h-[24px]">{q}</summary>
                 <p className="mt-2 text-sm text-ink-dim">{a}</p>
+                {q === t('Funciona no celular?') && (
+                  <button type="button" onClick={() => setInstalando(true)} className="mt-2 min-h-[24px] text-sm text-purple-300 underline hover:text-white">{t('Ver como instalar')}</button>
+                )}
               </details>
             ))}
             <details className="velino border border-border rounded-xl px-4 py-3">
@@ -154,6 +159,7 @@ export default function AuthPage() {
       </main>
 
       <RodapeSite />
+      {instalando && <ComoInstalar onFechar={() => setInstalando(false)} />}
     </div>
   )
 }

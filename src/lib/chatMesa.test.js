@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { interpretarEntrada, destinatarios, opcoesDestino, rotuloSussurro, contarNaoLidas, TAMANHO_MAX_MENSAGEM, agruparMensagens } from './chatMesa'
+import { interpretarEntrada, destinatarios, opcoesDestino, rotuloSussurro, contarNaoLidas, TAMANHO_MAX_MENSAGEM, agruparMensagens, linhaDoTempo } from './chatMesa'
 
 const membros = [
   { usuario_id: 'm', nome: 'Mestre', role: 'mestre' },
@@ -81,5 +81,16 @@ describe('F52 — mensagens agrupadas', () => {
     const g = agruparMensagens(msgs)
     expect(g.map(x => x.inicioGrupo)).toEqual([true, false, true, true, true, true])
     expect(g.map(x => x.novoDia)).toEqual([true, false, false, false, false, true])
+  })
+})
+
+describe('linhaDoTempo', () => {
+  it('ordena por created_at, marca o tipo e é estável no empate', () => {
+    const msgs = [{ id: 'm1', created_at: '2026-01-01T10:00:00Z' }, { id: 'm2', created_at: '2026-01-01T10:02:00Z' }]
+    const rols = [{ id: 'r2', created_at: '2026-01-01T10:02:00Z' }, { id: 'r1', created_at: '2026-01-01T10:01:00Z' }]
+    const l = linhaDoTempo(msgs, rols)
+    expect(l.map(x => x.id)).toEqual(['m1', 'r1', 'm2', 'r2'])
+    expect(l.map(x => x.tipo)).toEqual(['mensagem', 'rolagem', 'mensagem', 'rolagem'])
+    expect(linhaDoTempo()).toEqual([])
   })
 })

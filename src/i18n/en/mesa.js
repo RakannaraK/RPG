@@ -428,4 +428,9 @@ export default {
   'Você está como convidado.': 'You are a guest.',
   'Aumentar': 'Increase',
   'Diminuir': 'Decrease',
+  'Enter envia · Shift+Enter quebra linha · /r 2d6+3 rótulo rola dados': 'Enter sends · Shift+Enter adds a line · /r 2d6+3 label rolls dice',
+  '{nome} rolou {notacao}': '{nome} rolled {notacao}',
+  '20 natural': 'Natural 20',
+  '1 natural': 'Natural 1',
+  'crítico': 'critical',
 }

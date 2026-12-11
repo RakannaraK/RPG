@@ -5,6 +5,8 @@ import { usePerfil } from '../../hooks/usePerfil'
 import { useFechaFora } from '../../hooks/useFechaFora'
 import PreferenciasModal from '../preferencias/PreferenciasModal'
 import GuiaMestre from '../ajuda/GuiaMestre'
+import ComoInstalar from './ComoInstalar'
+import { useInstalarApp } from '../../lib/instalarApp'
 import Avatar from './Avatar'
 import Icone from './Icone'
 import { CONTATO } from '../../lib/contato'
@@ -20,8 +22,9 @@ export default function MenuUsuario() {
   const perfil = usePerfil()
   const navigate = useNavigate()
   const [aberto, setAberto] = useState(false)
-  const [modal, setModal] = useState(null) // 'prefs' | 'guia'
+  const [modal, setModal] = useState(null) // 'prefs' | 'guia' | 'instalar'
   const [saindo, setSaindo] = useState(false)
+  const app = useInstalarApp()
   const menu = useRef(null)
   const botao = useRef(null)
   useFechaFora(menu, aberto, () => setAberto(false), botao)
@@ -39,6 +42,7 @@ export default function MenuUsuario() {
     { icone: 'globo', rotulo: t('Comunidade'), acao: () => navigate('/comunidade') },
     { icone: 'ajustes', rotulo: t('Preferências'), acao: () => setModal('prefs') },
     { icone: 'ajuda', rotulo: t('Guia do mestre'), acao: () => setModal('guia') },
+    ...(app.instalado ? [] : [{ icone: 'baixar', rotulo: t('Instalar o app'), acao: () => (app.disponivel ? app.instalar() : setModal('instalar')) }]),
     ...(CONTATO.link ? [{ icone: 'link', rotulo: t('Ajuda e contato'), externo: true, acao: () => window.open(CONTATO.link, '_blank', 'noopener') }] : []),
   ]
 
@@ -90,6 +94,7 @@ export default function MenuUsuario() {
 
       {modal === 'prefs' && <PreferenciasModal onFechar={() => setModal(null)} />}
       {modal === 'guia' && <GuiaMestre onFechar={() => setModal(null)} />}
+      {modal === 'instalar' && <ComoInstalar onFechar={() => setModal(null)} />}
     </>
   )
 }

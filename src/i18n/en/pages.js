@@ -485,4 +485,5 @@ export default {
   'É grátis mesmo?': 'Is it really free?',
   'Salvando...': 'Saving...',
   'Serviço de envio de e-mail: recebe o seu endereço para mandar a confirmação do cadastro e o link de nova senha.': 'Email delivery service: receives your address to send the sign-up confirmation and the new password link.',
+  'Ver como instalar': 'See how to install',
 }

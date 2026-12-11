@@ -428,4 +428,9 @@ export default {
   'Você está como convidado.': 'Estás como invitado.',
   'Aumentar': 'Aumentar',
   'Diminuir': 'Disminuir',
+  'Enter envia · Shift+Enter quebra linha · /r 2d6+3 rótulo rola dados': 'Enter envía · Shift+Enter salta de línea · /r 2d6+3 etiqueta tira dados',
+  '{nome} rolou {notacao}': '{nome} tiró {notacao}',
+  '20 natural': '20 natural',
+  '1 natural': '1 natural',
+  'crítico': 'crítico',
 }

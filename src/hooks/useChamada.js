@@ -21,10 +21,11 @@ export function useChamada(mesaId) {
   const [fluxos, setFluxos] = useState({})
   const [micLigado, setMicLigado] = useState(true)
   const [camLigada, setCamLigada] = useState(false)
+  const [telaLigada, setTelaLigada] = useState(false)
   const [erro, setErro] = useState(null)
 
   // tudo que os ouvintes do canal precisam ler sem refazer a assinatura
-  const r = useRef({ canal: null, ok: false, dentro: false, pares: new Map(), mic: null, cam: null, info: null, vivo: true, lista: [], tent: {}, falhou: null, ice: ICE })
+  const r = useRef({ canal: null, ok: false, dentro: false, pares: new Map(), mic: null, cam: null, tela: null, info: null, vivo: true, lista: [], tent: {}, falhou: null, ice: ICE })
   const [ligacao, setLigacao] = useState({})
 
   const enviar = useCallback(payload => {
@@ -32,8 +33,8 @@ export function useChamada(mesaId) {
   }, [])
 
   const anunciar = useCallback(() => {
-    const { canal, mic, cam, info } = r.current
-    canal?.track({ ...info, mic: !!mic?.enabled, cam: !!cam })
+    const { canal, mic, cam, tela, info } = r.current
+    canal?.track({ ...info, mic: !!mic?.enabled, cam: !!cam, tela: !!tela })
   }, [])
 
   const fecharPar = useCallback(id => {
@@ -47,6 +48,24 @@ export function useChamada(mesaId) {
       return resto
     })
   }, [])
+
+  // o vídeo enviado é a tela, se ligada, senão a câmera; vale para todos os pares e para o meu quadro
+  const aplicarVideo = useCallback(() => {
+    const c = r.current
+    const faixa = c.tela || c.cam
+    for (const { pc } of c.pares.values()) {
+      pc.getTransceivers().find(tr => tr.receiver.track.kind === 'video')?.sender.replaceTrack(faixa)
+    }
+    setFluxos(f => ({ ...f, [meuId]: new MediaStream([c.mic, ...(faixa ? [faixa] : [])]) }))
+  }, [meuId])
+
+  const pararTela = useCallback(() => {
+    const c = r.current
+    c.tela?.stop()
+    c.tela = null
+    setTelaLigada(false)
+    if (c.dentro) { aplicarVideo(); anunciar() }
+  }, [aplicarVideo, anunciar])
 
   const criarPar = useCallback(id => {
     const pc = new RTCPeerConnection({ iceServers: r.current.ice })
@@ -76,13 +95,15 @@ export function useChamada(mesaId) {
     for (const id of [...c.pares.keys()]) fecharPar(id)
     c.mic?.stop()
     c.cam?.stop()
-    c.mic = c.cam = null
+    c.tela?.stop()
+    c.mic = c.cam = c.tela = null
     try { c.canal?.untrack() } catch { /* noop */ }
     c.tent = {}
     setLigacao({})
     setFluxos({})
     setMicLigado(true)
     setCamLigada(false)
+    setTelaLigada(false)
     setEstado('fora')
   }, [fecharPar])
 
@@ -108,7 +129,7 @@ export function useChamada(mesaId) {
           await par.pc.setRemoteDescription({ type: 'offer', sdp: s.sdp })
           for (const tr of par.pc.getTransceivers()) {
             tr.direction = 'sendrecv'
-            tr.sender.replaceTrack(tr.receiver.track.kind === 'audio' ? c.mic : c.cam)
+            tr.sender.replaceTrack(tr.receiver.track.kind === 'audio' ? c.mic : c.tela || c.cam)
           }
           while (par.fila.length) await par.pc.addIceCandidate(par.fila.shift()).catch(() => {})
           const resposta = await par.pc.createAnswer()
@@ -132,7 +153,7 @@ export function useChamada(mesaId) {
       const par = criarPar(id)
       par.pc.addTransceiver(c.mic, { direction: 'sendrecv' })
       const video = par.pc.addTransceiver('video', { direction: 'sendrecv' })
-      if (c.cam) video.sender.replaceTrack(c.cam)
+      if (c.tela || c.cam) video.sender.replaceTrack(c.tela || c.cam)
       try {
         await par.pc.setLocalDescription(await par.pc.createOffer())
         enviar({ de: meuId, para: id, tipo: 'oferta', sdp: par.pc.localDescription.sdp })
@@ -239,7 +260,7 @@ export function useChamada(mesaId) {
     c.dentro = true
     setFluxos({ [meuId]: stream })
     try {
-      if (await c.canal.track({ ...c.info, mic: true, cam: false }) !== 'ok') throw new Error('track')
+      if (await c.canal.track({ ...c.info, mic: true, cam: false, tela: false }) !== 'ok') throw new Error('track')
     } catch {
       sair()
       setErro(t('Não foi possível entrar no canal da chamada.'))
@@ -259,16 +280,10 @@ export function useChamada(mesaId) {
   const alternarCam = useCallback(async () => {
     const c = r.current
     if (!c.dentro) return
-    const trocar = faixa => {
-      for (const { pc } of c.pares.values()) {
-        pc.getTransceivers().find(tr => tr.receiver.track.kind === 'video')?.sender.replaceTrack(faixa)
-      }
-      setFluxos(f => ({ ...f, [meuId]: new MediaStream([c.mic, ...(faixa ? [faixa] : [])]) }))
-    }
     if (c.cam) {
       c.cam.stop()
       c.cam = null
-      trocar(null)
+      aplicarVideo()
       setCamLigada(false)
     } else {
       setErro(null)
@@ -276,7 +291,7 @@ export function useChamada(mesaId) {
         const s = await navigator.mediaDevices.getUserMedia({ video: true })
         if (!c.dentro) { s.getTracks().forEach(tr => tr.stop()); return }
         c.cam = s.getVideoTracks()[0]
-        trocar(c.cam)
+        aplicarVideo()
         setCamLigada(true)
       } catch (e) {
         setErro(e?.name === 'NotAllowedError' ? t('Permissão da câmera negada. Libere a câmera no navegador.') : t('Não foi possível usar a câmera.'))
@@ -284,10 +299,30 @@ export function useChamada(mesaId) {
       }
     }
     anunciar()
-  }, [anunciar, meuId])
+  }, [anunciar, aplicarVideo])
+
+  const alternarTela = useCallback(async () => {
+    const c = r.current
+    if (!c.dentro) return
+    if (c.tela) { pararTela(); return }
+    setErro(null)
+    try {
+      // ponytail: tela sem som; som exige outra faixa e renegociar
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+      if (!c.dentro) { s.getTracks().forEach(tr => tr.stop()); return }
+      const faixa = s.getVideoTracks()[0]
+      faixa.onended = () => { if (c.tela === faixa) pararTela() }
+      c.tela = faixa
+      setTelaLigada(true)
+      aplicarVideo()
+      anunciar()
+    } catch (e) {
+      if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') setErro(t('Não foi possível compartilhar a tela.'))
+    }
+  }, [anunciar, aplicarVideo, pararTela])
 
   return {
     estado, participantes: participantes.map(p => ({ ...p, ligacao: ligacao[p.id] })), naChamada: estado === 'dentro', entrar, sair,
-    micLigado, alternarMic, camLigada, alternarCam, fluxos, erro, meuId,
+    micLigado, alternarMic, camLigada, alternarCam, telaLigada, alternarTela, fluxos, erro, meuId,
   }
 }

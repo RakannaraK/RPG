@@ -66,7 +66,11 @@ describe('normalizarSinal', () => {
 describe('participantesDaPresenca', () => {
   it('normaliza e corta texto', () => {
     const l = participantesDaPresenca({ [A]: [{ usuarioId: B, nome: 'n'.repeat(100), avatar: 'https://x/a.png', mic: false, cam: true }] })
-    expect(l).toEqual([{ id: A, usuarioId: B, nome: 'n'.repeat(40), avatar: 'https://x/a.png', mic: false, cam: true }])
+    expect(l).toEqual([{ id: A, usuarioId: B, nome: 'n'.repeat(40), avatar: 'https://x/a.png', mic: false, cam: true, tela: false }])
+  })
+  it('tela é booleano estrito', () => {
+    const l = participantesDaPresenca({ [A]: [{ tela: true }], [B]: [{ tela: 'true' }] })
+    expect(l.map(p => p.tela)).toEqual([true, false])
   })
   it('descarta chave ruim, avatar estranho e meta vazia; sem repetição', () => {
     const l = participantesDaPresenca({ lixo: [{}], [A]: [{ avatar: 'javascript:1' }, { nome: 'outro' }], [B]: [] })

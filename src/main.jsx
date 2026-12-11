@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { iniciarIdioma, idiomaAtual } from './i18n'
+import './lib/instalarApp' // guarda o beforeinstallprompt antes do app subir
 
 // O dicionário precisa estar pronto antes de qualquer módulo do app ser avaliado.
 try { await iniciarIdioma() } catch { /* abre em português */ }
