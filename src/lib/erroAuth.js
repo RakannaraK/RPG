@@ -13,6 +13,8 @@ const POR_CODIGO = {
   captcha_failed: t('A verificação anti-robô falhou. Marque a caixa de novo e tente outra vez.'),
   over_email_send_rate_limit: t('Muitos e-mails enviados agora. Espere alguns minutos e tente de novo.'),
   over_request_rate_limit: t('Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'),
+  same_password: t('A senha nova precisa ser diferente da atual.'),
+  email_address_invalid: t('Esse e-mail não parece válido. Confira e tente de novo.'),
   anonymous_provider_disabled: t('A entrada de convidados está desligada neste site. Entre com uma conta.'),
 }
 
@@ -23,7 +25,10 @@ const POR_TEXTO = [
   [/captcha/i, POR_CODIGO.captcha_failed],
   [/anonymous sign-ins are disabled/i, POR_CODIGO.anonymous_provider_disabled],
   [/rate limit|too many/i, POR_CODIGO.over_request_rate_limit],
+  [/different from the old password/i, POR_CODIGO.same_password],
   [/password should be at least/i, POR_CODIGO.weak_password],
+  [/unable to validate email|requires an email/i, POR_CODIGO.email_address_invalid],
+  [/longer than \d+ characters/i, t('A senha pode ter no máximo 72 caracteres.')],
 ]
 
 export function traduzirErroAuth(erro) {

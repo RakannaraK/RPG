@@ -27,11 +27,11 @@ export function AuthProvider({ children }) {
   }
 
   /** Com "Confirm email" ligado no Supabase, não há sessão até a pessoa clicar no link. */
-  async function register(email, password, captchaToken = null) {
+  async function register(email, password, captchaToken = null, origem = '') {
     const { data, error } = await supabase.auth.signUp({
       email, password,
       // o link do e-mail volta para este site (precisa estar em Supabase → URL Configuration)
-      options: { emailRedirectTo: window.location.origin, ...(captchaToken ? { captchaToken } : {}) },
+      options: { emailRedirectTo: window.location.origin, ...(captchaToken ? { captchaToken } : {}), ...(origem ? { data: { origem } } : {}) },
     })
     if (error) throw error
     return { precisaConfirmar: !data.session }
@@ -45,13 +45,27 @@ export function AuthProvider({ children }) {
     if (error) throw error
   }
 
+  /** Sempre volta para /nova-senha deste site (precisa estar em Supabase → URL Configuration). */
+  async function pedirNovaSenha(email, captchaToken = null) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + '/nova-senha',
+      ...(captchaToken ? { captchaToken } : {}),
+    })
+    if (error) throw error
+  }
+
+  async function trocarSenha(senha) {
+    const { error } = await supabase.auth.updateUser({ password: senha })
+    if (error) throw error
+  }
+
   async function logout() {
     const { error } = await supabase.auth.signOut()
     if (error) throw error
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, login, register, reenviarConfirmacao, logout }}>
+    <AuthContext.Provider value={{ session, loading, login, register, reenviarConfirmacao, pedirNovaSenha, trocarSenha, logout }}>
       {children}
     </AuthContext.Provider>
   )

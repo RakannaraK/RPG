@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import { t } from '../i18n'
+import { CONTATO } from '../lib/contato'
 
 // Rede de segurança: captura exceções de render/lifecycle da árvore abaixo e
 // mostra uma tela legível em vez da tela branca. O detalhe técnico fica
@@ -60,6 +61,11 @@ export default class ErrorBoundary extends Component {
                 {this.state.detalhe}
               </pre>
             </details>
+          )}
+          {this.state.detalhe && CONTATO.link && (
+            <a href={CONTATO.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[24px] text-sm text-accent-400 underline hover:text-ink">
+              {t('Reportar o problema')}<span aria-hidden="true"> ↗</span><span className="sr-only">{t('(abre em nova aba)')}</span>
+            </a>
           )}
         </div>
       </div>

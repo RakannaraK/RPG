@@ -5,7 +5,7 @@ import { t } from '../i18n'
  */
 export const NOME_SITE = 'Dado & Pena'
 export const TAGLINE = t('Role, anote, jogue')
-export const DESCRICAO = t('Fichas, mesas e sessões ao vivo para RPG de mesa — com as regras do seu sistema.')
+export const DESCRICAO = t('Fichas que calculam sozinhas, mesa virtual com mapa, chamada de voz e sessão ao vivo. Grátis para a mesa inteira, com as regras do seu sistema.')
 
 /** Partes do nome, para a assinatura pintar o "&" com a cor dos dados. */
 export const NOME_PARTES = { antes: 'Dado', elo: '&', depois: 'Pena' }

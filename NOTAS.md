@@ -1,13 +1,13 @@
 # NOTAS — Dado & Pena
 
 Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite: ~150 linhas (condensar, não acumular).
-Última atualização: 2026-11-19.
+Última atualização: 2026-12-06.
 
 ## Estado
 
 - Site de fichas de RPG + mesa virtual. React + Vite, JavaScript puro (sem TypeScript), Tailwind v3, Supabase (Postgres, RLS, Realtime, Storage), three + cannon-es (dados 3D), Vitest.
 - Publicado: GitHub `RakannaraK/RPG`, deploy no Render a partir do `main`. Último commit de fase no ar: `fd7c86f` (F67), enviado em 2026-11-19.
-- Números da última conferência: 1124 testes passando, lint 0 erros (108 avisos antigos), build ok.
+- Números da última conferência: 1129 testes passando, lint 0 erros (108 avisos antigos), build ok.
 - Todos os SQLs de `sql/` até `fase68_responsavel_no_combate.sql` já foram rodados no Supabase.
 - Fases recentes (spec de cada uma em `docs/`, com seção "Como ficou"):
   - F52 redesign completo (componentes em `src/components/ui/`).
@@ -21,6 +21,7 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
   - F65 chamada de voz e vídeo (`docs/FASE65_VOZ_E_VIDEO.md`). Só o dono confere a autorização do canal privado e a chamada em redes diferentes (login real, duas pessoas).
   - F66 multi-idioma, o site inteiro em pt, en e es (`docs/FASE66_MULTI_IDIOMA.md`). 3456 textos, todos traduzidos, e o teste de cobertura exige tradução completa. Texto novo de interface entra em `t()` com tradução em `src/i18n/{en,es}/<area>.js`; `npm run i18n -- --faltando --sem-gravar` mostra o que falta.
 - F67 PUBLICADA (2026-11-19, `fd7c86f`, `docs/FASE67_BUSCA_ESCUDO_TURN.md`): busca do Ctrl+K dentro das mesas (fichas, itens, baú, verbetes; SQL `fase67_busca_no_conteudo.sql` rodado e testado por papel), Relógios e Overlay do Escudo no padrão, e TURN da Cloudflare por Edge Function (`supabase/functions/turn-credenciais/index.js`, que o dono publica pelo painel).
+- F69 (2026-12-06, ainda sem commit): itens de código do lançamento — página inicial nova, termos e privacidade, "esqueci minha senha" + `/nova-senha`, "como conheceu" no cadastro, contato por `VITE_DISCORD_URL`/`VITE_CONTATO_EMAIL`, prévia de link (`public/og.png` + tags com `%VITE_SITE_URL%`, padrão em `vite.config.js`), `sql/painel_lancamento.sql` (só leitura, ainda não rodado). Detalhes em `docs/FASE69_LANCAMENTO.md`.
 - F68 (2026-11-19): o responsável por uma criatura privada no combate (F53) lê os itens e os atributos dela enquanto o combate está ativo (`sql/fase68_responsavel_no_combate.sql`, rodado e testado). Detalhes no fim de `docs/FASE67_BUSCA_ESCUDO_TURN.md`.
   - O limite de uso de 5 horas do plano interrompe os executores. Rodar 2 ou 3 de cada vez e retomar pelo id com SendMessage.
 
@@ -72,9 +73,11 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 - Contas de teste: `../contas-de-teste.local.md` (fora do repositório; nunca commitar nem colar senha no chat).
 - Spec original: `../PROJETO_RPG_FICHA.md`. Concorrência: `docs/ANALISE_CONCORRENCIA_2026-09.md`, `docs/ROADMAP_PARIDADE_LICH.md`. Segurança: `docs/SEGURANCA_AUDITORIA_2026-09.md`.
 - Pesquisa já feita: LICH RPG (lichrpg.com.br) cobra R$ 11,90 por jogador; as lacunas que ele expunha (alvo em área, barras afetadas, NPC com responsável, árvore com pontos) viraram F53–F54. Fonte: reel do @lichrpg + site, 2026-11-07.
+- Lançamento: plano em `docs/PLANO_LANCAMENTO.md` (2026-12-06), com análise nova do LICH, bloqueadores, campanha e metas. Supabase sem SMTP próprio só manda e-mail para a equipe do projeto. `dadoepena.com.br` estava livre em 06/12.
 
 ## Pendências (em ordem)
 
+0. LANÇAMENTO: seguir `docs/PLANO_LANCAMENTO.md`, seção 3. Os itens de código já foram feitos na F69. Faltam os do dono: "Restore project" no Supabase (estava pausado em 06/12), domínio, SMTP próprio (depois, pôr o nome do provedor na `PrivacidadePage`), `VITE_DISCORD_URL` e `VITE_CONTATO_EMAIL` no Render, convidado anônimo, beta fechado com login real. Revisar os textos de termos e privacidade (não são parecer jurídico). Data sugerida: 11/01/2027.
 1. Usuário: testar F57–F60 com contas reais em dois navegadores — atmosfera e som chegando ao jogador, ferramenta Efeito (tecla E), "Efeito visual" no combate, "Efeito visual no mapa" na habilidade.
 2. Usuário: teste clicado do combate em área (F53) com login real.
 3. Usuário: ligar "Allow anonymous sign-ins" no Supabase (convidado da F47).

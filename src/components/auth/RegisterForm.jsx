@@ -1,15 +1,24 @@
 import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { traduzirErroAuth } from '../../lib/erroAuth'
+import { Link } from 'react-router-dom'
+import { ORIGENS_CADASTRO } from '../../lib/origemCadastro'
 import { t } from '../../i18n'
 import Captcha, { CHAVE_CAPTCHA } from './Captcha'
 import Selo from '../marca/Selo'
+
+const ORIGENS = ORIGENS_CADASTRO
+const ROTULOS_ORIGEM = () => ({
+  instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', discord: 'Discord',
+  amigo: t('Indicação de amigo ou mestre'), busca: t('Busca no Google'), outro: t('Outro'),
+})
 
 export default function RegisterForm({ onSwitchToLogin }) {
   const { register } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [origem, setOrigem] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -30,7 +39,7 @@ export default function RegisterForm({ onSwitchToLogin }) {
     setLoading(true)
     try {
       // sem confirmação de e-mail, a sessão já vem e o site entra sozinho
-      const { precisaConfirmar } = await register(email, password, captcha)
+      const { precisaConfirmar } = await register(email, password, captcha, origem)
       if (precisaConfirmar) setSuccess(true)
     } catch (err) {
       setError(traduzirErroAuth(err) || t('Erro ao registrar. Tente novamente.'))
@@ -66,9 +75,11 @@ export default function RegisterForm({ onSwitchToLogin }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <label className="block text-sm font-medium text-purple-200 mb-1.5">{t('Email')}</label>
+        <label htmlFor="reg-email" className="block text-sm font-medium text-purple-200 mb-1.5">{t('Email')}</label>
         <input
+          id="reg-email"
           type="email"
+          autoComplete="email"
           required
           value={email}
           onChange={e => setEmail(e.target.value)}
@@ -77,9 +88,12 @@ export default function RegisterForm({ onSwitchToLogin }) {
         />
       </div>
       <div>
-        <label className="block text-sm font-medium text-purple-200 mb-1.5">{t('Senha')}</label>
+        <label htmlFor="reg-senha" className="block text-sm font-medium text-purple-200 mb-1.5">{t('Senha')}</label>
         <input
+          id="reg-senha"
           type="password"
+          autoComplete="new-password"
+          maxLength={72}
           required
           value={password}
           onChange={e => setPassword(e.target.value)}
@@ -88,15 +102,29 @@ export default function RegisterForm({ onSwitchToLogin }) {
         />
       </div>
       <div>
-        <label className="block text-sm font-medium text-purple-200 mb-1.5">{t('Confirmar senha')}</label>
+        <label htmlFor="reg-confirmar" className="block text-sm font-medium text-purple-200 mb-1.5">{t('Confirmar senha')}</label>
         <input
+          id="reg-confirmar"
           type="password"
+          autoComplete="new-password"
+          maxLength={72}
           required
           value={confirm}
           onChange={e => setConfirm(e.target.value)}
           className="w-full px-4 py-3 rounded-xl bg-void border border-border text-white placeholder-ink-dim focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
           placeholder="••••••••"
         />
+      </div>
+
+      <div>
+        <label htmlFor="origem" className="block text-sm font-medium text-purple-200 mb-1.5">{t('Como conheceu o Dado & Pena?')} <span className="text-ink-dim font-normal">{t('(opcional)')}</span></label>
+        <select
+          id="origem" value={origem} onChange={e => setOrigem(e.target.value)}
+          className="w-full px-4 py-3 rounded-xl bg-void border border-border text-white focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+        >
+          <option value="">{t('Prefiro não dizer')}</option>
+          {ORIGENS.map(o => <option key={o} value={o}>{ROTULOS_ORIGEM()[o]}</option>)}
+        </select>
       </div>
 
       {error && (
@@ -107,6 +135,10 @@ export default function RegisterForm({ onSwitchToLogin }) {
       )}
 
       <Captcha onToken={setCaptcha} versao={versaoCaptcha} />
+
+      <p className="text-xs text-ink-dim text-center">
+        {t('Ao criar a conta, você concorda com os')} <Link to="/termos" className="underline hover:text-white">{t('Termos de uso')}</Link> {t('e a')} <Link to="/privacidade" className="underline hover:text-white">{t('Política de Privacidade')}</Link>.
+      </p>
 
       <button
         type="submit"

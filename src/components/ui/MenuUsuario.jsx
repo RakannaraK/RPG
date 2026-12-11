@@ -7,6 +7,7 @@ import PreferenciasModal from '../preferencias/PreferenciasModal'
 import GuiaMestre from '../ajuda/GuiaMestre'
 import Avatar from './Avatar'
 import Icone from './Icone'
+import { CONTATO } from '../../lib/contato'
 import { t } from '../../i18n'
 
 /**
@@ -38,6 +39,7 @@ export default function MenuUsuario() {
     { icone: 'globo', rotulo: t('Comunidade'), acao: () => navigate('/comunidade') },
     { icone: 'ajustes', rotulo: t('Preferências'), acao: () => setModal('prefs') },
     { icone: 'ajuda', rotulo: t('Guia do mestre'), acao: () => setModal('guia') },
+    ...(CONTATO.link ? [{ icone: 'link', rotulo: t('Ajuda e contato'), externo: true, acao: () => window.open(CONTATO.link, '_blank', 'noopener') }] : []),
   ]
 
   function teclado(e) {
@@ -77,7 +79,7 @@ export default function MenuUsuario() {
             <button
               key={it.rotulo} role="menuitem" autoFocus={i === 0} className={item}
               onClick={() => { setAberto(false); it.acao() }}
-            ><Icone nome={it.icone} tamanho={18} className="text-ink-dim" />{it.rotulo}</button>
+            ><Icone nome={it.icone} tamanho={18} className="text-ink-dim" />{it.rotulo}{it.externo && <><span aria-hidden="true"> ↗</span><span className="sr-only">{t('(abre em nova aba)')}</span></>}</button>
           ))}
           <div className="my-1 border-t border-border/70" />
           <button role="menuitem" className={`${item} hover:text-harm`} onClick={sair} disabled={saindo}>

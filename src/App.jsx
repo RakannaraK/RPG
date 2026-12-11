@@ -30,6 +30,9 @@ const DadosTestePage = lazy(() => import('./pages/DadosTestePage'))
 const OverlayPage = lazy(() => import('./pages/OverlayPage'))
 const ComunidadePage = lazy(() => import('./pages/ComunidadePage'))
 const ConvitePage = lazy(() => import('./pages/ConvitePage'))
+const TermosPage = lazy(() => import('./pages/TermosPage'))
+const PrivacidadePage = lazy(() => import('./pages/PrivacidadePage'))
+const NovaSenhaPage = lazy(() => import('./pages/NovaSenhaPage'))
 
 /** Enquanto a página (ou o login) chega: o selo respirando, sem texto piscando. */
 function CarregandoPagina() {
@@ -136,7 +139,13 @@ function AppRoutes() {
         <Route path="/convite/:codigo" element={<ConvitePage />} />
         {/* F34 — overlay para OBS: sem login, só com o token secreto */}
         <Route path="/overlay/:token" element={<OverlayPage />} />
-        <Route path="/teste-dados" element={<DadosTestePage />} />
+        {/* F69 — páginas públicas do lançamento: abrem com ou sem login */}
+        <Route path="/termos" element={<TermosPage />} />
+        <Route path="/privacidade" element={<PrivacidadePage />} />
+        {/* F69 — o link de "esqueci minha senha" cai aqui já com a sessão de recuperação */}
+        <Route path="/nova-senha" element={<NovaSenhaPage />} />
+        {/* página de teste dos dados: só no ambiente de desenvolvimento */}
+        {import.meta.env.DEV && <Route path="/teste-dados" element={<DadosTestePage />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
