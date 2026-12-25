@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { redimensionarImagem, extensaoDe } from '../lib/imageUtils'
 import { normalizarQuadro, normalizarQuadros } from '../lib/cinematica'
+import { enviarArquivo } from '../lib/enviarArquivo'
 import { t } from '../i18n'
 
 /** Grava o quadro `indice` da cinemática em exibição na mesa (upsert por mesa). */
@@ -67,9 +68,7 @@ export function useCinematicas(mesaId) {
   async function enviarImagem(file, usuarioId) {
     const resized = await redimensionarImagem(file, 1600)
     const path = `${usuarioId}/cinematicas/${crypto.randomUUID()}.${extensaoDe(resized)}`
-    const { error } = await supabase.storage.from('fichas-imagens').upload(path, resized, { contentType: resized.type })
-    if (error) throw new Error(error.message)
-    return supabase.storage.from('fichas-imagens').getPublicUrl(path).data.publicUrl
+    return enviarArquivo('fichas-imagens', path, resized)
   }
 
   const exibir = useCallback((cinematica, indice = 0) => exibirQuadro(mesaId, cinematica, indice), [mesaId])
@@ -100,13 +99,21 @@ export function useCinematicaAoVivo(mesaId) {
       ultimoRef.current = ts
       setAoVivo(paraAoVivo(row))
     }
-    supabase.from('cinematica_ao_vivo').select('*').eq('mesa_id', mesaId).maybeSingle()
+    const buscar = () => supabase.from('cinematica_ao_vivo').select('*').eq('mesa_id', mesaId).maybeSingle()
       .then(({ data }) => { if (vivo) aplicar(data) })
+    buscar()
+    let jaConectou = false
     const canal = supabase
       .channel(`cinematica-${mesaId}-${idCanal}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cinematica_ao_vivo', filter: `mesa_id=eq.${mesaId}` },
         p => (p.eventType === 'DELETE' ? setAoVivo(null) : aplicar(p.new)))
-      .subscribe()
+      // o Realtime não reenvia o que passou enquanto caiu: busca de novo ao reconectar
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') {
+          if (jaConectou) buscar()
+          jaConectou = true
+        }
+      })
     return () => { vivo = false; supabase.removeChannel(canal) }
   }, [mesaId, idCanal])
 

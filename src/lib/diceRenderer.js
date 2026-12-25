@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { dprDaTela } from './personalizacao'
 
 // Singleton WebGL renderer — one GL context shared by all Dice3D instances.
 // Each die gets its own visible <canvas> (2D context); this renderer draws
@@ -16,7 +17,7 @@ function getRenderer() {
     preserveDrawingBuffer: true, // needed for drawImage() copy after render
   })
   renderer.setSize(64, 64)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.setPixelRatio(dprDaTela(2))
   renderer.setClearColor(0x000000, 0)
   return renderer
 }
@@ -30,5 +31,5 @@ export function renderDie(scene, camera, targetCanvas) {
   r.render(scene, camera)
   const ctx = targetCanvas.getContext('2d')
   ctx.clearRect(0, 0, 64, 64)
-  ctx.drawImage(r.domElement, 0, 0)
+  ctx.drawImage(r.domElement, 0, 0, 64, 64) // com escala de tela o WebGL sai maior que 64
 }

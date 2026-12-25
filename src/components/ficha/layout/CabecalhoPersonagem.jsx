@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useUpdateFicha } from '../../../hooks/useFicha'
+import { useCampoDaFicha } from '../../../hooks/useCampoDaFicha'
 import ClassesFicha, { resumoClasses } from './ClassesFicha'
 import BarraVida from '../../ui/BarraVida'
 import Botao from '../../ui/Botao'
@@ -29,16 +30,16 @@ export default function CabecalhoPersonagem({
   esconderVida = false, // 24.2 — uma trilha substitui a vida (o painel dela assume)
 }) {
   const { updateFicha } = useUpdateFicha()
-  const [hpAtual, setHpAtual] = useState(ficha.hp_atual ?? '')
-  const [hpMaximo, setHpMaximo] = useState(ficha.hp_maximo ?? '')
+  const [hpAtual, setHpAtual] = useCampoDaFicha(ficha.hp_atual ?? '')
+  const [hpMaximo, setHpMaximo] = useCampoDaFicha(ficha.hp_maximo ?? '')
   const [hpSalvo, setHpSalvo] = useState(false)
   const [hpErro, setHpErro] = useState('')
   const [editandoHpBase, setEditandoHpBase] = useState(false)
   const [hpBaseTemp, setHpBaseTemp] = useState('')
 
   // Campos texto legados (quando sistema não tem raças/classes)
-  const [racaTexto, setRacaTexto] = useState(ficha.raca || '')
-  const [classeTexto, setClasseTexto] = useState(ficha.classe || '')
+  const [racaTexto, setRacaTexto] = useCampoDaFicha(ficha.raca || '')
+  const [classeTexto, setClasseTexto] = useCampoDaFicha(ficha.classe || '')
 
   async function salvarHP() {
     setHpErro('')

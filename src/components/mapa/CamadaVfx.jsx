@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { tocarPresetAcao } from '../../audio/actionSynth'
 import { DURACAO_MS, ATRASO_ALVO_MS } from '../../lib/vfx'
+import { dprDaTela } from '../../lib/personalizacao'
 
 const TAU = Math.PI * 2
 const lim01 = v => Math.min(1, Math.max(0, v))
@@ -125,7 +126,7 @@ export default function CamadaVfx({ ativos = [], vista, densidade = 1, somAtivo 
     let quadro = 0
     function desenhar() {
       const agora = Date.now()
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = dprDaTela(2)
       const w = canvas.clientWidth, h = canvas.clientHeight
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr)

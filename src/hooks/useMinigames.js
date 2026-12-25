@@ -57,7 +57,7 @@ export function useMinigames(mesaId) {
 
   const carregar = useCallback(async () => {
     if (!mesaId) return
-    const res = await supabase.from('minigames_resultados').select('*').eq('mesa_id', mesaId)
+    const res = await supabase.from('minigames_resultados').select('id, desafio_id, usuario_id, tipo, dificuldade, pontos, detalhes, created_at').eq('mesa_id', mesaId)
       .order('created_at', { ascending: false }).limit(LIMITE_RESULTADOS)
     setIndisponivel(tabelaAusente(res.error))
     setResultados(res.error ? [] : res.data || [])

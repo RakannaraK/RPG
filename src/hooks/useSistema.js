@@ -88,6 +88,24 @@ export function useSistema(mesaId) {
   return { sistema, atributos, pericias, racas, classes, habilidades, loading, error, refetch: fetchSistema }
 }
 
+/** Só a linha do sistema (uma consulta), para quem não precisa de atributos, raças e classes. */
+export function useSistemaBase(mesaId) {
+  const { session } = useAuth()
+  const uid = session?.user?.id
+  const [sistema, setSistema] = useState(null)
+
+  useEffect(() => {
+    if (!uid || !mesaId) return
+    let vivo = true
+    supabase.from('sistemas').select('*').eq('mesa_id', mesaId).maybeSingle().then(({ data }) => {
+      if (vivo) setSistema(data ? { ...data, config_layout: mergeConfigLayout(data.config_layout) } : null)
+    })
+    return () => { vivo = false }
+  }, [uid, mesaId])
+
+  return { sistema }
+}
+
 export function useSaveSistema() {
   const { session } = useAuth()
   const [loading, setLoading] = useState(false)

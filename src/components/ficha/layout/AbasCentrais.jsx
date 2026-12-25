@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useUpdateFicha } from '../../../hooks/useFicha'
+import { useCampoDaFicha } from '../../../hooks/useCampoDaFicha'
 import EquipamentosTab from '../EquipamentosTab'
 import AcoesTab from './AcoesTab'
 import PainelHabilidades from './PainelHabilidades'
@@ -8,7 +9,7 @@ import Abas from '../../ui/Abas'
 import { t } from '../../../i18n'
 
 function TextoTab({ fichaId, campo, valor: valorInicial, isDono, placeholder, onRefetch }) {
-  const [valor, setValor] = useState(valorInicial)
+  const [valor, setValor] = useCampoDaFicha(valorInicial)
   const [salvo, setSalvo] = useState(false)
   const [erro, setErro] = useState('')
   const { updateFicha } = useUpdateFicha()

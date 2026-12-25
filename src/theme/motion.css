@@ -72,8 +72,9 @@
   50%      { stroke-opacity: .3; }
 }
 
+/* F72 — em passos: ~5 repinturas do SVG do mapa por segundo, em vez de 60 */
 .token-turno {
-  animation: token-turno 1.6s ease-in-out infinite;
+  animation: token-turno 1.6s steps(4) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -139,7 +140,7 @@
 .luz-tremula {
   transform-box: fill-box;
   transform-origin: center;
-  animation: luz-tremula 1.3s ease-in-out infinite;
+  animation: luz-tremula 1.3s steps(2) infinite;
 }
 :root[data-movimento="reduzido"] .luz-tremula { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
@@ -156,3 +157,27 @@
 @media (prefers-reduced-motion: reduce) {
   .cinematica-zoom { animation: none; }
 }
+
+/* ── F72 — modo leve (`data-leve`: efeitos sutis ou desligados) ──────────────
+   Sem vidro (fundo opaco no lugar), sem grão com blend de tela cheia e sem
+   enfeite em laço. O que informa (carregando, vez de jogar) segue, em passos. */
+:root[data-leve] *,
+:root[data-leve] *::before,
+:root[data-leve] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-leve] [class*="backdrop-blur"][class*="bg-bg/"] { background-color: var(--bg) !important; }
+:root[data-leve] [class*="backdrop-blur"][class*="bg-raised/"] { background-color: var(--raised) !important; }
+:root[data-leve]::after { display: none; }
+
+:root[data-leve] :is(.luz-tremula, .arv-estrela, .selo-pulso, .estado-vazio-arte),
+:root[data-leve] :is(.chama-arcana, .chama-arcana i),
+:root[data-leve] .painel-sessao-viva::before { animation: none; }
+:root[data-leve] .ponto-vivo::after { display: none; }
+
+:root[data-leve] .animate-spin { animation-timing-function: steps(8); }
+:root[data-leve] :is(.animate-pulse, .animate-ping, .animate-bounce, .arv-pulso, .ping-onda, .macro-rolando .macro-dado) { animation-timing-function: steps(4); }
+:root[data-leve] .esqueleto::after { animation-timing-function: steps(8); }
+/* o selo respirando é o "carregando" da página */
+:root[data-leve] [role="status"] .selo-pulso { animation: selo-pulso 5.5s steps(8) infinite; }

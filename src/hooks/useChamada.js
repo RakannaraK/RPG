@@ -6,6 +6,18 @@ import { t } from '../i18n'
 
 const ICE = servidoresIce(import.meta.env.VITE_ICE_SERVERS)
 const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+// F72 — a malha codifica a mesma imagem uma vez por pessoa: imagem pequena e com teto
+const CAMERA = { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 20, max: 20 } }
+const TELA = { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 10 } }
+
+/** Teto de envio do vídeo de um par: câmera 250 kbps, tela 1200 kbps. Só depois de conectado. */
+export async function limitarVideo(pc, tela) {
+  const sender = pc.getTransceivers().find(tr => tr.receiver.track.kind === 'video')?.sender
+  const p = sender?.getParameters?.()
+  if (!p?.encodings?.length) return
+  p.encodings[0].maxBitrate = tela ? 1_200_000 : 250_000
+  await sender.setParameters(p).catch(() => {}) // sem suporte: segue sem teto
+}
 
 /**
  * Fase 65 — chamada de voz e vídeo da mesa: WebRTC em malha, sinalização por um
@@ -55,6 +67,7 @@ export function useChamada(mesaId) {
     const faixa = c.tela || c.cam
     for (const { pc } of c.pares.values()) {
       pc.getTransceivers().find(tr => tr.receiver.track.kind === 'video')?.sender.replaceTrack(faixa)
+      if (pc.connectionState === 'connected') limitarVideo(pc, !!c.tela)
     }
     setFluxos(f => ({ ...f, [meuId]: new MediaStream([c.mic, ...(faixa ? [faixa] : [])]) }))
   }, [meuId])
@@ -78,6 +91,7 @@ export function useChamada(mesaId) {
       if (r.current.pares.get(id)?.pc !== pc) return
       if (pc.connectionState === 'connected') {
         delete r.current.tent[id]
+        limitarVideo(pc, !!r.current.tela)
         setLigacao(l => { const { [id]: _x, ...resto } = l; return resto })
       } else if (pc.connectionState === 'failed') r.current.falhou?.(id)
     }
@@ -288,7 +302,7 @@ export function useChamada(mesaId) {
     } else {
       setErro(null)
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ video: true })
+        const s = await navigator.mediaDevices.getUserMedia({ video: CAMERA })
         if (!c.dentro) { s.getTracks().forEach(tr => tr.stop()); return }
         c.cam = s.getVideoTracks()[0]
         aplicarVideo()
@@ -308,9 +322,10 @@ export function useChamada(mesaId) {
     setErro(null)
     try {
       // ponytail: tela sem som; som exige outra faixa e renegociar
-      const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: TELA, audio: false })
       if (!c.dentro) { s.getTracks().forEach(tr => tr.stop()); return }
       const faixa = s.getVideoTracks()[0]
+      faixa.contentHint = 'detail' // texto e mapa nítidos valem mais que fluidez
       faixa.onended = () => { if (c.tela === faixa) pararTela() }
       c.tela = faixa
       setTelaLigada(true)

@@ -1,5 +1,9 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from 'react'
-import { fichaValendo, rotuloDaForma } from '../lib/transformacao'
+import { rotuloDaForma } from '../lib/transformacao'
+import {
+  COLUNAS_FILHAS, TABELAS_FILHAS, TABELAS_QUE_APAGAM, aplicarEvento, entraNaSessao, faltamLinhas,
+  fichaDoCard, fichasComCard, idsParaCarregar, soTocou, trocarLinhas,
+} from '../lib/linhasFicha'
 import { supabase } from '../lib/supabase'
 import { useSistema } from './useSistema'
 import { usePools } from './usePools'
@@ -13,20 +17,17 @@ import { t } from '../i18n'
 import { slotsTotais, usadosPorCirculo, slotsDisponiveis, slotsAtivos } from '../lib/slotsEngine'
 import { ehCampoDefesa } from '../lib/defesaEngine'
 
-function groupBy(rows, key) {
-  const out = {}
-  for (const r of rows || []) {
-    if (!out[r[key]]) out[r[key]] = []
-    out[r[key]].push(r)
-  }
-  return out
-}
-
 /**
  * Constrói o "card" computado de uma ficha para o painel da sessão, passando os
  * valores pelo motor de modificadores (Fases 9-12). Puro — sem acesso a banco.
+ * `linhas`: as linhas das tabelas filhas desta ficha, por tabela.
  */
-function construirCard(fichaRow, habsRows, condRows, combateRows, sis, classesRows, poolsRows, slotsRows, itensRows, atributosRows, trilhasRows, estadosRows) {
+function construirCard(fichaRow, linhas, sis) {
+  const {
+    habilidades_ficha: habsRows, condicoes_manuais_ficha: condRows, valores_combate: combateRows,
+    classes_ficha: classesRows, pools_ficha: poolsRows, slots_ficha: slotsRows, itens_ficha: itensRows,
+    valores_atributos: atributosRows, trilhas_ficha: trilhasRows, estados_ficha: estadosRows,
+  } = linhas
   const raca = (sis.racas || []).find(r => r.id === fichaRow.raca_id) || null
   const classe = (sis.classes || []).find(c => c.id === fichaRow.classe_id) || null
 
@@ -327,12 +328,225 @@ function construirCard(fichaRow, habsRows, condRows, combateRows, sis, classesRo
   }
 }
 
+// Card pronto por conjunto de linhas: sem mudança na ficha, nas linhas nem no
+// sistema, o card (e a referência dele) é o mesmo.
+const CARDS = new WeakMap()
+
+/** Cards de todas as fichas a partir das linhas guardadas. Puro, fora a memória acima. */
+export function montarCards(dados, sis) {
+  return fichasComCard(dados.fichas).filter(base => dados.porFicha[base.id]).map(base => {
+    // F33 — transformado: o card é montado com a ficha da FORMA, mas guarda
+    // o id da dona (combatentes e tokens continuam apontando para ela).
+    const f = fichaDoCard(base, dados)
+    const linhas = dados.porFicha[f.id]
+    const pronto = CARDS.get(linhas)
+    if (pronto && pronto.base === base && pronto.f === f && pronto.sis === sis) return pronto.card
+    let card = construirCard(f, linhas, sis)
+    if (f !== base) card = { ...card, id: base.id, nome: rotuloDaForma(base, dados.fichas), forma: f }
+    CARDS.set(linhas, { base, f, sis, card })
+    return card
+  })
+}
+
+const SEM_DADOS = { mesaId: null, fichas: [], porFicha: {}, erro: '' }
+const ESPERA_MS = 250
+const LIMITE_FILTRO = 100 // o Realtime aceita até 100 valores em `in`
+
 /**
- * Fase 13.3 — painel de fichas em tempo real.
+ * Carrega as fichas da mesa e as mantém em dia pelo Realtime, guardando as linhas
+ * cruas (F72). Evento de `fichas` já traz o dado: só mescla. Evento de tabela filha
+ * junta 250 ms e busca só aquela tabela, só das fichas que mudaram.
  *
- * Carrega todas as fichas da mesa e computa cada card via motor. Escuta Realtime
- * em `fichas` (vida), `habilidades_ficha` (liga/desliga), `condicoes_manuais_ficha`
- * e `valores_combate`, recarregando SÓ o card afetado (atualização granular).
+ * Cada pedido tem um número, e resposta de pedido velho não passa por cima da de um
+ * novo. Evento que chega durante uma carga é reaplicado sobre a resposta dela.
+ *
+ * @param {(dados: object) => void} aoMudar — recebe { mesaId, fichas, porFicha, erro }
+ * @returns {{ recarregar: () => Promise<void>, fechar: () => void }}
+ */
+export function acompanharFichas(mesaId, idCanal, aoMudar, aoConectar) {
+  let vivo = true
+  let atual = SEM_DADOS
+  let pedido = 0
+  let listaLida = 0           // pedido da última lista de fichas lida
+  const versoes = {}          // tabela + ficha → pedido que gravou as linhas
+  const cargasNoAr = new Set() // uma lista de eventos recebidos por carga em andamento
+
+  const gravar = mudanca => { atual = { ...atual, ...mudanca }; aoMudar(atual) }
+
+  // ---- Consultas ----
+
+  // lote: [[tabela, ids], ...]. Devolve a função que aplica as respostas.
+  async function buscarLinhas(lote, meu) {
+    const respostas = await Promise.all(lote.map(([tabela, ids]) =>
+      supabase.from(tabela).select(COLUNAS_FILHAS[tabela]).in('ficha_id', ids)))
+    return porFicha => lote.reduce((acc, [tabela, ids], i) => {
+      const { data, error } = respostas[i]
+      const valem = ids.filter(id => !(versoes[tabela + id] > meu))
+      if (!error) valem.forEach(id => { versoes[tabela + id] = meu })
+      return trocarLinhas(acc, tabela, valem, error ? null : data)
+    }, porFicha)
+  }
+
+  async function recarregarLinhas(lote) {
+    const trocar = await buscarLinhas(lote, ++pedido)
+    if (vivo) gravar({ porFicha: trocar(atual.porFicha) })
+  }
+
+  async function carregarTudo() {
+    tudo = false
+    sujas.clear()
+    const meu = ++pedido
+    const chegando = []
+    cargasNoAr.add(chegando)
+    try {
+      const { data, error } = await supabase
+        .from('fichas')
+        .select('*')
+        .eq('mesa_id', mesaId)
+        // as criaturas do bestiário nem descem (ver entraNaSessao)
+        .or('tipo_ficha.neq.criatura,origem_id.not.is.null,forma_de_id.not.is.null')
+        .order('created_at', { ascending: true })
+      if (error) throw error
+      if (!vivo || meu < listaLida) return
+      listaLida = meu
+      const lista = () => chegando.reduce((linhas, evento) => aplicarEvento(linhas, evento), data || [])
+      const ids = idsParaCarregar(lista())
+      ouvirFilhas(ids)
+      const trocar = await buscarLinhas(ids.length ? TABELAS_FILHAS.map(tabela => [tabela, ids]) : [], meu)
+      if (!vivo || meu < listaLida) return
+      // só ficam as linhas de quem está na lista: das outras ninguém mais avisa mudança
+      const guardadas = Object.fromEntries(ids.map(id => [id, atual.porFicha[id]]))
+      gravar({ mesaId, erro: '', fichas: lista(), porFicha: trocar(guardadas) })
+      conferir(chegando)
+    } catch (err) {
+      // Falha numa recarga de fundo não derruba os cards que já estão na tela.
+      if (vivo && atual.mesaId !== mesaId) gravar({ mesaId, erro: err.message || t('Erro ao carregar fichas da sessão.') })
+    } finally {
+      cargasNoAr.delete(chegando)
+    }
+  }
+
+  // ---- Espera de 250 ms ----
+  let timer = null
+  let tudo = false
+  const sujas = new Map() // tabela → Set de fichas
+
+  const agendar = () => { timer ??= setTimeout(despachar, ESPERA_MS) }
+  const agendarTudo = () => { tudo = true; agendar() }
+  const marcar = (tabela, id) => {
+    if (!sujas.has(tabela)) sujas.set(tabela, new Set())
+    sujas.get(tabela).add(id)
+    agendar()
+  }
+  function despachar() {
+    timer = null
+    if (tudo) { carregarTudo(); return }
+    const lote = [...sujas].map(([tabela, ids]) => [tabela, [...ids]])
+    sujas.clear()
+    if (lote.length) recarregarLinhas(lote)
+  }
+
+  // ---- Eventos ----
+
+  // Ficha nova, ou forma ativada sem as linhas dela na memória: só a carga completa resolve.
+  function conferir(eventos) {
+    const conhecidas = new Set(atual.fichas.map(f => f.id))
+    const nova = eventos.some(e => e.eventType !== 'DELETE' && entraNaSessao(e.new) && !conhecidas.has(e.new?.id))
+    if (nova || faltamLinhas(atual)) agendarTudo()
+  }
+
+  function receberFicha(evento) {
+    cargasNoAr.forEach(lista => lista.push(evento))
+    const id = evento.new?.id
+    if (atual.porFicha[id] && soTocou(atual.fichas.find(f => f.id === id), evento.new)) {
+      TABELAS_QUE_APAGAM.forEach(tabela => marcar(tabela, id))
+    }
+    const fichas = aplicarEvento(atual.fichas, evento)
+    if (fichas !== atual.fichas) gravar({ fichas })
+    if (!cargasNoAr.size) conferir([evento]) // com carga no ar, ela confere ao terminar
+  }
+
+  // ---- Canais ----
+  let principalNoAr = false
+  let filhasNoAr = true
+  const avisarConexao = () => { if (vivo) aoConectar(principalNoAr && filhasNoAr) }
+
+  // Canal das tabelas filhas: só as fichas desta mesa, refeito quando a lista muda.
+  // O anterior sai depois que o novo está no ar, para não haver um vão sem ouvir.
+  const canaisFilhas = []
+  let ouvidas = []
+  let numeroCanal = 0
+  function ouvirFilhas(ids) {
+    if ([...ids].sort().join() === [...ouvidas].sort().join()) return
+    // Ficha nova é gravada em partes (a linha dela e depois as filhas): o que entrou
+    // antes de este canal ouvi-la só aparece numa segunda busca. Na abertura não precisa.
+    const novas = atual.mesaId ? ids.filter(id => !ouvidas.includes(id)) : []
+    ouvidas = ids
+    if (!ids.length) {
+      canaisFilhas.splice(0).forEach(c => supabase.removeChannel(c))
+      filhasNoAr = true // nada a ouvir
+      avisarConexao()
+      return
+    }
+    // ponytail: acima de 100 fichas não há filtro; dividir em canais se uma mesa assim ficar lenta
+    const filtro = ids.length <= LIMITE_FILTRO ? { filter: `ficha_id=in.(${ids.join(',')})` } : {}
+    const canal = supabase.channel(`sessao-linhas-${mesaId}-${idCanal}-${++numeroCanal}`)
+    for (const table of TABELAS_FILHAS) {
+      canal.on('postgres_changes', { event: '*', schema: 'public', table, ...filtro }, evento => {
+        const id = evento.new?.ficha_id
+        if (vivo && ids.includes(id)) marcar(table, id)
+      })
+    }
+    canaisFilhas.push(canal)
+    let jaConectou = false
+    canal.subscribe(status => {
+      const posicao = canaisFilhas.indexOf(canal)
+      if (!vivo || posicao === -1) return // já foi trocado
+      if (status === 'SUBSCRIBED') {
+        canaisFilhas.splice(0, posicao).forEach(c => supabase.removeChannel(c))
+        if (jaConectou) agendarTudo()
+        else novas.forEach(id => TABELAS_FILHAS.forEach(tabela => marcar(tabela, id)))
+        jaConectou = true
+        filhasNoAr = true
+      } else {
+        filhasNoAr = false
+      }
+      avisarConexao()
+    })
+  }
+
+  let jaConectou = false
+  const canalFichas = supabase
+    .channel(`sessao-fichas-${mesaId}-${idCanal}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fichas', filter: `mesa_id=eq.${mesaId}` }, evento => {
+      if (vivo) receberFicha(evento)
+    })
+    .subscribe(status => {
+      principalNoAr = status === 'SUBSCRIBED'
+      if (principalNoAr) {
+        // Reconexão: re-sincroniza o estado (pode ter perdido eventos offline)
+        if (vivo && jaConectou) agendarTudo()
+        jaConectou = true
+      }
+      avisarConexao()
+    })
+
+  carregarTudo()
+
+  return {
+    recarregar: carregarTudo,
+    fechar() {
+      vivo = false
+      clearTimeout(timer)
+      for (const canal of [canalFichas, ...canaisFilhas]) supabase.removeChannel(canal)
+    },
+  }
+}
+
+/**
+ * Fase 13.3 — painel de fichas em tempo real. As linhas cruas ficam guardadas
+ * (acompanharFichas) e os cards saem delas pelo motor: mudar o sistema só refaz a
+ * conta, não consulta de novo. Antes de o sistema chegar, o card sai sem as regras.
  *
  * @param {string} mesaId
  * @param {object} sistemaBundle — { racas, classes, habilidades, atributos, pericias }
@@ -341,170 +555,26 @@ export function useSessaoFichas(mesaId, sistemaBundle) {
   // Nome de canal único por instância: com o mesmo nome o supabase-js devolve o
   // canal já existente e o segundo `.on()` estoura (F34: Escudo + banner na mesma tela).
   const idCanal = useId().replace(/[^a-zA-Z0-9]/g, '')
-  const [cards, setCards] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [dados, setDados] = useState(SEM_DADOS)
   const [conectado, setConectado] = useState(false)
+  const painelRef = useRef(null)
 
-  const sisRef = useRef(sistemaBundle)
-  sisRef.current = sistemaBundle
-  const idsRef = useRef(new Set())
-  const cardIdsRef = useRef(new Set()) // ids que TÊM card (F33: a forma não tem)
-  const carregarTudoRef = useRef(null)
-  const jaConectouRef = useRef(false)
-
-  // Recarrega os dados de UMA ficha e devolve o card computado
-  const carregarCard = useCallback(async (fichaId) => {
-    const sis = sisRef.current || {}
-    const [fichaResp, habsResp, condResp, combResp, clsResp, poolsResp, slotsResp, itensResp, attrResp, trilhasResp, estadosResp] = await Promise.all([
-      supabase.from('fichas').select('*').eq('id', fichaId).single(),
-      supabase.from('habilidades_ficha').select('*').eq('ficha_id', fichaId),
-      supabase.from('condicoes_manuais_ficha').select('ficha_id, modificador_id, ativa').eq('ficha_id', fichaId),
-      supabase.from('valores_combate').select('ficha_id, campo_id, valor').eq('ficha_id', fichaId),
-      supabase.from('classes_ficha').select('ficha_id, classe_id, nivel, ordem').eq('ficha_id', fichaId),
-      supabase.from('pools_ficha').select('ficha_id, pool_id, atual').eq('ficha_id', fichaId),
-      supabase.from('slots_ficha').select('ficha_id, circulo, usados').eq('ficha_id', fichaId),
-      supabase.from('itens_ficha').select('id, nome, equipado, durabilidade, modificadores').eq('ficha_id', fichaId),
-      supabase.from('valores_atributos').select('ficha_id, atributo_id, valor').eq('ficha_id', fichaId),
-      supabase.from('trilhas_ficha').select('*').eq('ficha_id', fichaId),
-      supabase.from('estados_ficha').select('ficha_id, estado_id, valor').eq('ficha_id', fichaId),
-    ])
-    if (fichaResp.error || !fichaResp.data) return null
-    return construirCard(fichaResp.data, habsResp.data, condResp.data, combResp.data, sis, clsResp.data, poolsResp.data, slotsResp.data, itensResp.data, attrResp.data, trilhasResp.data, estadosResp.data)
-  }, [])
-
-  const recarregarFicha = useCallback(async (fichaId) => {
-    // F33 — id sem card próprio (forma ativa, ficha nova): recarrega tudo, porque
-    // o card de quem está transformado é montado com as linhas da forma.
-    if (!cardIdsRef.current.has(fichaId)) { await carregarTudoRef.current?.(); return }
-    const card = await carregarCard(fichaId)
-    if (!card) return
-    setCards(prev => {
-      const idx = prev.findIndex(c => c.id === fichaId)
-      if (idx === -1) return [...prev, card]
-      const copy = prev.slice()
-      copy[idx] = card
-      return copy
-    })
-  }, [carregarCard])
-
-  // Carga inicial de todas as fichas da mesa (em lote)
-  const carregarTudo = useCallback(async () => {
-    if (!mesaId) return
-    setLoading(true)
-    setError('')
-    try {
-      const { data: fichasData, error: err } = await supabase
-        .from('fichas')
-        .select('*')
-        .eq('mesa_id', mesaId)
-        .order('created_at', { ascending: true })
-      if (err) throw err
-
-      // F31: criatura do bestiário não é personagem na mesa; a CÓPIA em jogo
-      // (origem_id preenchido) entra, para o mestre acompanhar o boss no card.
-      // F33: a FORMA também não é card próprio — ela entra no lugar da ficha
-      // dona enquanto estiver ativa (o card fica com o id da dona).
-      const todas = fichasData || []
-      const fichas = todas.filter(f => (f.tipo_ficha !== 'criatura' || f.origem_id) && !f.forma_de_id)
-      // as linhas filhas da forma ativa precisam vir juntas
-      const ids = [...new Set(fichas.flatMap(f => [f.id, f.forma_ativa_id]).filter(Boolean))]
-      idsRef.current = new Set(ids)
-      if (ids.length === 0) { setCards([]); return }
-
-      const [habsResp, condResp, combResp, clsResp, poolsResp, slotsResp, itensResp, attrResp, trilhasResp, estadosResp] = await Promise.all([
-        supabase.from('habilidades_ficha').select('*').in('ficha_id', ids),
-        supabase.from('condicoes_manuais_ficha').select('ficha_id, modificador_id, ativa').in('ficha_id', ids),
-        supabase.from('valores_combate').select('ficha_id, campo_id, valor').in('ficha_id', ids),
-        supabase.from('classes_ficha').select('ficha_id, classe_id, nivel, ordem').in('ficha_id', ids),
-        supabase.from('pools_ficha').select('ficha_id, pool_id, atual').in('ficha_id', ids),
-        supabase.from('slots_ficha').select('ficha_id, circulo, usados').in('ficha_id', ids),
-        supabase.from('itens_ficha').select('id, ficha_id, nome, equipado, durabilidade, modificadores').in('ficha_id', ids),
-        supabase.from('valores_atributos').select('ficha_id, atributo_id, valor').in('ficha_id', ids),
-        supabase.from('trilhas_ficha').select('*').in('ficha_id', ids),
-        supabase.from('estados_ficha').select('ficha_id, estado_id, valor').in('ficha_id', ids),
-      ])
-      const habsBy = groupBy(habsResp.data, 'ficha_id')
-      const condBy = groupBy(condResp.data, 'ficha_id')
-      const combBy = groupBy(combResp.data, 'ficha_id')
-      const clsBy = groupBy(clsResp.data, 'ficha_id')
-      const poolsBy = groupBy(poolsResp.data, 'ficha_id')
-      const slotsBy = groupBy(slotsResp.data, 'ficha_id')
-      const itensBy = groupBy(itensResp.data, 'ficha_id')
-      const attrBy = groupBy(attrResp.data, 'ficha_id')
-      const trilhasBy = groupBy(trilhasResp.data, 'ficha_id')
-      const estadosBy = groupBy(estadosResp.data, 'ficha_id')
-      const sis = sisRef.current || {}
-      cardIdsRef.current = new Set(fichas.map(f => f.id))
-      setCards(fichas.map(base => {
-        // F33 — transformado: o card é montado com a ficha da FORMA, mas guarda
-        // o id da dona (combatentes e tokens continuam apontando para ela).
-        const f = fichaValendo(base, todas)
-        const card = construirCard(f, habsBy[f.id], condBy[f.id], combBy[f.id], sis, clsBy[f.id], poolsBy[f.id], slotsBy[f.id], itensBy[f.id], attrBy[f.id], trilhasBy[f.id], estadosBy[f.id])
-        return f.id === base.id ? card : { ...card, id: base.id, nome: rotuloDaForma(base, todas), forma: f }
-      }))
-    } catch (err) {
-      setError(err.message || t('Erro ao carregar fichas da sessão.'))
-    } finally {
-      setLoading(false)
-    }
-  }, [mesaId, sistemaBundle])
-
-  useEffect(() => { carregarTudo() }, [carregarTudo])
-  carregarTudoRef.current = carregarTudo
-
-  // Realtime — atualização granular por card + reconexão resiliente
   useEffect(() => {
     if (!mesaId) return
-    jaConectouRef.current = false
-    const afetaFicha = payload => {
-      const fid = payload.new?.ficha_id || payload.old?.ficha_id
-      if (fid && idsRef.current.has(fid)) recarregarFicha(fid)
-    }
-    const channel = supabase
-      .channel(`sessao-fichas-${mesaId}-${idCanal}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'fichas', filter: `mesa_id=eq.${mesaId}` }, payload => {
-        if (payload.eventType === 'DELETE') {
-          const id = payload.old?.id
-          idsRef.current.delete(id)
-          setCards(prev => prev.filter(c => c.id !== id))
-        } else {
-          const id = payload.new?.id
-          idsRef.current.add(id)
-          recarregarFicha(id)
-        }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'habilidades_ficha' }, afetaFicha)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'condicoes_manuais_ficha' }, afetaFicha)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'valores_combate' }, afetaFicha)
-      // 22.7 — mudança de atributo recalcula os campos de combate calculados
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'valores_atributos' }, afetaFicha)
-      // 24.2 — marcas de trilha aparecem ao vivo (vida por caixinhas no card)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trilhas_ficha' }, afetaFicha)
-      // 24.4 — Fome/estados mudando ao vivo no card do mestre
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'estados_ficha' }, afetaFicha)
-      // 19.1/19.4 — subir de nível ou trocar de classe move faixas e modificadores
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'classes_ficha' }, afetaFicha)
-      // 20.1 — gasto de pool aparece ao vivo no painel do mestre
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pools_ficha' }, afetaFicha)
-      // 20.6 — gasto de slot idem
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'slots_ficha' }, afetaFicha)
-      // 21 — equipar/desequipar item muda os modificadores em jogo
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'itens_ficha' }, afetaFicha)
-      .subscribe(status => {
-        if (status === 'SUBSCRIBED') {
-          // Reconexão: re-sincroniza o estado (pode ter perdido eventos offline)
-          if (jaConectouRef.current) carregarTudoRef.current?.()
-          jaConectouRef.current = true
-          setConectado(true)
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          setConectado(false)
-        }
-      })
-    return () => { supabase.removeChannel(channel) }
-  }, [mesaId, recarregarFicha])
+    const painel = acompanharFichas(mesaId, idCanal, setDados, setConectado)
+    painelRef.current = painel
+    return painel.fechar
+  }, [mesaId, idCanal])
 
-  return { cards, loading, error, conectado, refetch: carregarTudo }
+  // Só a primeira carga desta mesa mostra "carregando"; recarga de fundo não pisca a tela.
+  const chegou = dados.mesaId === mesaId
+  const cards = useMemo(
+    () => (chegou ? montarCards(dados, sistemaBundle || {}) : []),
+    [chegou, dados, sistemaBundle]
+  )
+  const refetch = useCallback(async () => { await painelRef.current?.recarregar() }, [])
+
+  return { cards, loading: !chegou, error: chegou ? dados.erro : '', conectado, refetch }
 }
 
 /**

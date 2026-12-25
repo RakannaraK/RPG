@@ -34,7 +34,8 @@ Deno.serve(async req => {
     const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ttl: 43200 }),
+      // 5 h: cobre uma sessão longa; credencial vazada para de valer no mesmo dia
+      body: JSON.stringify({ ttl: 18000 }),
     })
     if (!r.ok) return resp({ erro: 'cloudflare' }, 502)
     const j = await r.json()

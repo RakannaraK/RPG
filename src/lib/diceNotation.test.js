@@ -81,3 +81,14 @@ describe('17.2 — detalhamento e erros', () => {
 function KRAD_com_vit() {
   return { ...KRAD, atributos: { ...KRAD.atributos, vitalidade: 5 } }
 }
+
+describe('SEG-14 — teto igual ao do servidor', () => {
+  it('aceita no limite', () => {
+    expect(() => parseNotacao('200d10000+200d6+100d6')).not.toThrow()
+  })
+  it('recusa grupo, total e lados acima do limite', () => {
+    for (const n of ['201d6', '999999999d6', '200d6+200d6+101d6', '1d10001']) {
+      expect(() => parseNotacao(n)).toThrow()
+    }
+  })
+})

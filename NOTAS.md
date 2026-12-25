@@ -1,14 +1,14 @@
 # NOTAS — Dado & Pena
 
 Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite: ~150 linhas (condensar, não acumular).
-Última atualização: 2026-12-06.
+Última atualização: 2026-12-25.
 
 ## Estado
 
 - Site de fichas de RPG + mesa virtual. React + Vite, JavaScript puro (sem TypeScript), Tailwind v3, Supabase (Postgres, RLS, Realtime, Storage), three + cannon-es (dados 3D), Vitest.
-- Publicado: GitHub `RakannaraK/RPG`, deploy no Render a partir do `main`. Último commit de fase no ar: `fd7c86f` (F67), enviado em 2026-11-19.
-- Números da última conferência: 1144 testes passando, lint 0 erros (108 avisos antigos), build ok.
-- Todos os SQLs de `sql/` até `fase68_responsavel_no_combate.sql` já foram rodados no Supabase.
+- Publicado: GitHub `RakannaraK/RPG`, deploy no Render a partir do `main`. Último commit de fase no ar: `b0a74ab` (F71), enviado em 2026-12-11.
+- Números da última conferência (F72): 1189 testes passando, lint 0 erros (99 avisos antigos), build ok.
+- Todos os SQLs de `sql/` até os dois da F72 já foram rodados no Supabase (F72 em 2026-12-25, conferida como membro comum).
 - Fases recentes (spec de cada uma em `docs/`, com seção "Como ficou"):
   - F52 redesign completo (componentes em `src/components/ui/`).
   - F53 combate em área · F54 árvore de habilidades com pontos · F55 painel "Continuar" · F56 tema padrão "Tinta e Brasa".
@@ -24,6 +24,7 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 - F69 PUBLICADA (2026-12-11, `bcc597a`): itens de código do lançamento — página inicial nova, termos e privacidade, "esqueci minha senha" + `/nova-senha`, "como conheceu" no cadastro, contato por `VITE_DISCORD_URL`/`VITE_CONTATO_EMAIL`, prévia de link (`public/og.png` + tags com `%VITE_SITE_URL%`, padrão em `vite.config.js`), `sql/painel_lancamento.sql` (só leitura; em 11/12 deu tudo zero). Detalhes em `docs/FASE69_LANCAMENTO.md`.
 - F70 PUBLICADA (2026-12-11; `docs/FASE70_MESA_DO_GRUPO.md`), inspirada no Syncord: chamada com "Modo mesa" (mestre na cabeceira, que vem de `membros_mesa` e não da presença; faixa no celular; escolha em `dp-chamada-modo`), "Tela" (compartilhar tela pelo mesmo transmissor de vídeo, sem som), clicar no quadro amplia; rolagens dentro do chat (`hooks/useRolagensMesa.js`, `linhaDoTempo` em `lib/chatMesa.js`); "Instalar o app" (`lib/instalarApp.js`, `ui/ComoInstalar.jsx`, no menu e na pergunta "Funciona no celular?"). Conferido no navegador com servidor de tempo real simulado (`page.routeWebSocket`). Análise de concorrência e propostas em `docs/ANALISE_CONCORRENCIA_2026-12.md`.
 - F71 PUBLICADA (2026-12-11; `docs/FASE71_DISCORD_E_MODELOS.md`), propostas da análise de concorrência: rolagens no canal do Discord por webhook (`sql/fase71_discord_webhook.sql` rodado e testado por papel; envio pelo banco com `pg_net`, o link só o gestor lê; `PainelDiscord.jsx` na aba Membros); modelo "Fantasia 5e (SRD 5.1)" (`src/templates/fantasia5e.js`, sem a marca D&D, atribuição CC-BY na descrição; criação real testada); "Entrar com Discord" (só com `VITE_LOGIN_DISCORD=1`); importar personagem 5e do Foundry pelo "Importar ficha" (`lib/importarFoundry.js`). Guias para o dono: `docs/PLAY_STORE.md`, `docs/DISCORD_ATIVIDADE.md`.
+- F72 PUBLICADA (2026-12-25; `docs/FASE72_DESEMPENHO.md`, com números e "Como ficou"): menos consultas (a sessão aplica o evento do tempo real em vez de consultar), modo leve automático para PC fraco, canal único e privado do mapa, e tetos de segurança no banco. Os dois SQLs (`sql/fase72_*.sql`) foram aplicados e testados como membro comum.
 - F68 (2026-11-19): o responsável por uma criatura privada no combate (F53) lê os itens e os atributos dela enquanto o combate está ativo (`sql/fase68_responsavel_no_combate.sql`, rodado e testado). Detalhes no fim de `docs/FASE67_BUSCA_ESCUDO_TURN.md`.
   - O limite de uso de 5 horas do plano interrompe os executores. Rodar 2 ou 3 de cada vez e retomar pelo id com SendMessage.
 
@@ -36,7 +37,11 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 - Escrita sensível vai por RPC `SECURITY DEFINER` com checagem explícita de `auth.uid() IS NULL`; `anon` sem EXECUTE.
 - Dado não confiável (JSON do banco, arquivo importado, payload de broadcast) sempre passa por `normalizar*` / `validarPacote`.
 - SQL versionado em `sql/`, só aditivo. Apagar dado (DROP, DELETE, TRUNCATE) só com ok do usuário. SQL mostrado inteiro no chat.
-- Canal Realtime leva sufixo `useId()`; exceção proposital: tópico fixo `vfx-${mesaId}` (páginas diferentes precisam se ouvir).
+- Canal Realtime de `postgres_changes` leva sufixo `useId()`. Canal de broadcast NUNCA (o `useId()` muda com o caminho da navegação e as pessoas deixam de se ouvir): tudo do mapa passa por `lib/canalMapa.js`, tópico privado `mapa:<mesa>`.
+- Evento do tempo real traz a linha: mesclar na memória, não consultar de novo. Consulta completa só ao reconectar ou para id desconhecido (F72).
+- Efeitos visuais: `auto` é o padrão; o código lê `efeitos` já resolvido de `usePreferencias()`, nunca `preferencias.efeitos`. No CSS, `data-leve` no `<html>`.
+- Política de RLS usa `(SELECT auth.uid())` e `x IN (SELECT mesas_que_dirijo())`, nunca `auth.uid()` solto nem `sou_gestor(x)` por linha.
+- Todo upload passa por `lib/enviarArquivo.js` (cache de 1 ano, mensagem de cota).
 - Fórmulas: gramática é contrato, parser próprio, nunca `eval`. Ordem dos bônus (F18): base → somas → percentuais aditivos → multiplicar → definir.
 - Máximos de pool e slots são derivados da fórmula, nunca gravados. Nível total = soma das classes.
 - Ids de `src/lib/efeitosVocabulario.js` entram em JSON gravado: só acrescentar, nunca renomear ou remover.
@@ -57,6 +62,7 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
   - `modifierEngine.js` — bônus e valores finais da ficha. `formulaEngine.js` — fórmulas. `diceNotation.js` / `rollModifiers.js` — notação e bônus de rolagem.
   - `restEngine.js` descansos · `poolEngine.js` recursos · `progressaoEngine.js` XP e nível · `alvosCombate.js` combate em área.
   - `atmosfera.js` efeitos de cena · `luzMapa.js` luz e aura · `vfx.js` efeitos de ação · `extensoes.js` + `extensoes/catalogo.js` pacotes · `imageUtils.js` upload (animada passa sem recompressão até 3 MB).
+- F72: `linhasFicha.js` (linhas cruas + evento, puro), `canalMapa.js`, `rolagemSegura.js` (normaliza rolagem recebida), `useMembrosMesa` (consulta dividida; `limparMembros(mesa)` depois de mudar membro), `useAoVoltar` (volta para a aba), `useCampoDaFicha` (campo editável que acompanha a ficha).
 - Hooks centrais: `useSessaoFichas` (painel ao vivo), `useEncontro` (combate), `useRolagem`, `useMapas`, `useTokensMapa`, `useVfxMapa` (+ `enviarVfx` para página sem mapa), `useExtensoesMesa`.
 - Mapa: `components/mapa/MapaVisor.jsx` (um SVG; `camadas(ctx)` dentro, `sobreposicao(ctx)` por cima), `CapturaMapa` (gestos), `CamadaTokens`, `Nevoa`, `CamadaLuz`, `CamadaAtmosfera`, `CamadaVfx`, `CamadaArea`, `AlcasAtmosfera` (arrastar efeito e luz), `PainelAtmosfera`, `ModalExtensoes`, `BarraVfx`.
 - Comunidade: `lib/comunidade.js` (`TIPOS_PUBLICACAO`, `validarPublicacao`), `pages/ComunidadePage.jsx`; extensão vai para a mesa por `instalarNaMesa` (em `hooks/useExtensoesMesa.js`). Instalar e remover extensão é sempre pelas RPCs `instalar_extensao` / `remover_extensao` (travam a linha da mesa); `definir_extensoes` ficou no banco sem uso.
@@ -80,18 +86,24 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 
 ## Pendências (em ordem)
 
-0. LANÇAMENTO: seguir `docs/PLANO_LANCAMENTO.md`, seção 3. Os itens de código já foram feitos na F69. Faltam os do dono: "Restore project" no Supabase (estava pausado em 06/12), domínio, SMTP próprio (depois, pôr o nome do provedor na `PrivacidadePage`), `VITE_DISCORD_URL` e `VITE_CONTATO_EMAIL` no Render, convidado anônimo, beta fechado com login real. Revisar os textos de termos e privacidade (não são parecer jurídico). Data sugerida: 11/01/2027.
+0. LANÇAMENTO: seguir `docs/PLANO_LANCAMENTO.md`, seção 3. Os itens de código já foram feitos na F69. Faltam os do dono: domínio, SMTP próprio (depois, pôr o nome do provedor na `PrivacidadePage`), `VITE_DISCORD_URL` e `VITE_CONTATO_EMAIL` no Render, convidado anônimo, beta fechado com login real. Revisar os textos de termos e privacidade (não são parecer jurídico). Data sugerida: 11/01/2027.
 0b. Dono: ligar o login com Discord (passos no fim de `docs/FASE71_DISCORD_E_MODELOS.md`); Play Store quando houver domínio (`docs/PLAY_STORE.md`; teste fechado de 14 dias com 12 testadores precisa começar até ~25/12 para sair no lançamento); decidir modelos de Ordem Paranormal e Tormenta20 na revisão jurídica. Testar com contas reais: tela e modo mesa (F70), webhook num canal de verdade, importar um ator real do Foundry.
 1. Usuário: testar F57–F60 com contas reais em dois navegadores — atmosfera e som chegando ao jogador, ferramenta Efeito (tecla E), "Efeito visual" no combate, "Efeito visual no mapa" na habilidade.
 2. Usuário: teste clicado do combate em área (F53) com login real.
 3. Usuário: ligar "Allow anonymous sign-ins" no Supabase (convidado da F47).
-4. Painéis do Render/Supabase: CSP, e-mail e captcha (sobras da auditoria de 2026-09).
+4. Painel do Render: a CSP já está no ar, mas o `Permissions-Policy` atual BLOQUEIA câmera e microfone, e sem microfone ninguém entra na chamada (conferido em 25/12). Trocar pelo texto de `docs/SEGURANCA_AUDITORIA_2026-09.md` e pôr o cache de `/assets/*`. No Supabase: e-mail e captcha.
 5. Usuário: testar a F61 com login real — escolher efeito de extensão numa habilidade (Sistema → habilidade → "Efeito visual no mapa"), arrastar alça no mapa, publicar e levar uma extensão pela Comunidade. E a F62: Ctrl+K, aba Escudo, Baú, instalar/remover extensão e "Publicar na Comunidade" no modal.
 6. Usuário: testar F63–F66 com login real — chamada entre duas pessoas em redes diferentes (sem TURN), não membro barrado no canal da chamada, cinemática chegando ao vivo ao jogador, site em inglês e espanhol com dados reais.
 7. Usuário: publicar o TURN (passos em `docs/FASE67_BUSCA_ESCUDO_TURN.md`, seção "O que o dono faz") e testar a chamada pelo 4G.
 8. Registrado como NÃO fazer (só reabrir se o usuário pedir): mesa paga/marketplace. IA: adiada pelo dono em 2026-11-13 (cobra por uso e precisa de chave de API que só ele cria).
 
 ## Armadilhas
+
+- Gatilho BEFORE que mede `pg_column_size(NEW)` regrava as colunas grandes a cada UPDATE (55 KB para mudar a vida). Medir `ROW(NEW.*)`.
+- DELETE no tempo real só traz o `id` e não aceita filtro: linha filha apagada avisa por `fichas.updated_at`.
+- O eco da própria gravação pode chegar depois da gravação seguinte: mesclar volta o estado (perdia traço de névoa).
+- `FichaPage` não remonta mais ao salvar: estado local que copia a ficha precisa acompanhar o valor novo (`useCampoDaFicha`).
+- Servidor falso nos testes de tela: filtrar por `eq`/`in`, senão a ficha abre numa tela de erro e a medição não vale.
 
 - RLS: subconsulta numa política (`ficha_id IN (SELECT id FROM fichas …)`) também passa pela RLS de `fichas`. Não concluir "vaza" só lendo o texto da política: testar antes e depois em transação desfeita. Em teste, VIEW temporária precisa de `WITH (security_invoker = true)`, senão ignora a RLS.
 

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { encaixar, mapaParaTela } from '../../lib/mapaEngine'
+import { usePreferencias } from '../../context/PreferenciasContext'
 import { LUZES_TOKEN, normalizarAura, normalizarLuzToken, raioParaPx } from '../../lib/luzMapa'
 import { t } from '../../i18n'
 
@@ -21,6 +22,7 @@ const diametro = (token, grade) => (Number(grade.tamanho) > 0 ? Number(grade.tam
 export default function CamadaTokens({ ctx, tokens, largura, altura, selecionadoId, onSelecionar, onArrastar, onSoltar, comDefs = true }) {
   const [local, setLocal] = useState(null) // { id, x, y } do meu arraste
   const arraste = useRef(null)
+  const { reduzido } = usePreferencias()
   const z = ctx.vista.zoom
   const px = n => n / z // tamanho constante na TELA
 
@@ -84,9 +86,14 @@ export default function CamadaTokens({ ctx, tokens, largura, altura, selecionado
         return (
           <g
             key={tk.id}
-            transform={`translate(${pos.x} ${pos.y})`}
             opacity={tk.oculto ? 0.55 : 1}
-            style={{ cursor: tk.podeMover ? 'grab' : 'pointer', touchAction: 'none' }}
+            style={{
+              // em `style` para a transição valer: o arraste dos outros chega a cada 150 ms e desliza
+              transform: `translate(${pos.x}px, ${pos.y}px)`,
+              transition: reduzido || local?.id === tk.id ? 'none' : 'transform 150ms linear',
+              cursor: tk.podeMover ? 'grab' : 'pointer',
+              touchAction: 'none',
+            }}
             onPointerDown={e => pressionar(e, tk)}
             onPointerMove={mover}
             onPointerUp={soltar}

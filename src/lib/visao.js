@@ -147,3 +147,22 @@ export function segmentoMaisProximo(ponto, paredes, tolerancia) {
 }
 
 export const caminhoSvg = pontos => (pontos.length ? `M ${pontos.map(p => `${p[0]} ${p[1]}`).join(' L ')} Z` : '')
+
+const MAX_CAMINHOS = 200
+const caminhos = new WeakMap() // array de segmentos → Map('x,y,largura,altura' → path)
+
+/**
+ * F72 — caminho do que se vê de (x, y), guardado: quando um token anda, só a
+ * origem dele recalcula. Paredes novas = array novo = cache novo.
+ */
+export function caminhoVisivel(x, y, segmentos, { largura, altura }) {
+  let porPosicao = caminhos.get(segmentos)
+  if (!porPosicao) caminhos.set(segmentos, (porPosicao = new Map()))
+  const chave = `${x},${y},${largura},${altura}`
+  let d = porPosicao.get(chave)
+  if (d === undefined) d = caminhoSvg(poligonoVisivel({ x, y }, segmentos, { largura, altura }))
+  else porPosicao.delete(chave) // volta para o fim da fila
+  porPosicao.set(chave, d)
+  if (porPosicao.size > MAX_CAMINHOS) porPosicao.delete(porPosicao.keys().next().value)
+  return d
+}

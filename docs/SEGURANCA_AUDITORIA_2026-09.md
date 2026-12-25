@@ -107,7 +107,14 @@ mais testes no navegador com a política de segurança final.
 | `Content-Security-Policy` | `default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
 | `X-Frame-Options` | `DENY` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Permissions-Policy` | `camera=(self), microphone=(self), display-capture=(self), geolocation=()` |
+
+A `Permissions-Policy` foi corrigida em 25/12/2026: o valor antigo (`camera=()`, `microphone=()`) desligava a
+chamada de voz e vídeo da F65.
+
+Acrescente também esta linha, com *Path* `/assets/*` (nunca em `/*`): `Cache-Control` =
+`public, max-age=31536000, immutable`. Os arquivos dessa pasta têm nome único por versão, então o navegador
+de quem volta ao site não baixa tudo de novo.
 
 Se algum dia o site passar a usar outro serviço de fora, ele precisa entrar na política. O
 sintoma de esquecimento é "Refused to…" no console.

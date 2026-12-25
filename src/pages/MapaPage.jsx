@@ -37,8 +37,8 @@ import CamadaTokens, { MenuToken } from '../components/mapa/CamadaTokens'
 import { BarraNevoa, CamadaNevoa, EditorNevoa } from '../components/mapa/Nevoa'
 import { BarraParedes, CamadaVisao, EditorParedes, ParedesGestor } from '../components/mapa/Paredes'
 import {
-  adicionarSegmento, alternarPorta, bloqueios, caminhoSvg, definirVisaoAtiva, enxerga, limparParedes,
-  normalizarParedes, poligonoVisivel, removerSegmento,
+  adicionarSegmento, alternarPorta, bloqueios, caminhoVisivel, definirVisaoAtiva, enxerga, limparParedes,
+  normalizarParedes, removerSegmento,
 } from '../lib/visao'
 import {
   BarraDesenho, BarraFerramentas, CamadaDesenhos, CamadaPings, CamadaReguas, EditorDesenho, EditorPing, EditorRegua,
@@ -72,7 +72,7 @@ const chaveDasOrigens = (tokens, isGestor, cardsPorFicha) => tokens
 // F63 — um recorte de luz por fonte; `chave` = "id,x,y,raio|…" (ids de fonte não têm vírgula nem barra)
 const recortesDasFontes = (chave, blocos, dims) => Object.fromEntries(chave.split('|').filter(Boolean).map(s => {
   const [id, x, y] = s.split(',')
-  return [id, caminhoSvg(poligonoVisivel({ x: Number(x), y: Number(y) }, blocos, dims))]
+  return [id, caminhoVisivel(Number(x), Number(y), blocos, dims)]
 }))
 const origensDaChave =chave => (chave ? chave.split('|').map(s => { const [x, y] = s.split(',').map(Number); return { x, y } }) : [])
 
@@ -141,7 +141,7 @@ export default function MapaPage() {
   const [colocando, setColocando] = useState(null)
   const [extAberto, setExtAberto] = useState(false)
   const [efeitoEscolhido, setEfeitoEscolhido] = useState(null)
-  const { preferencias, reduzido } = usePreferencias()
+  const { preferencias, efeitos: nivelEfeitos, reduzido } = usePreferencias()
   const ext = useExtensoesMesa(mesaId)
   const efeitos = ext.conteudo.efeitos
   const vfx = useVfxMapa(mesaId)
@@ -184,6 +184,7 @@ export default function MapaPage() {
 
   // Gestor escolhe qual cena ver; jogador vê a ativa (o RLS só entrega ela).
   const cena = isGestor ? (mapas.find(m => m.id === vistaId) || ativo || mapas[0] || null) : ativo
+  const cenaId = cena?.id
   const grade = cena && rascunho.cenaId === cena.id && rascunho.grade ? rascunho.grade : cena?.grade
 
   const { cards, sistema } = useCardsDaMesa(mesaId)
@@ -194,8 +195,8 @@ export default function MapaPage() {
   // F32.3 — avançar turno pelo mapa aplica os mesmos efeitos da sessão
   const aplicarHp = useAplicarHp({ cards, encontroApi, mesaId, sessaoId: sessaoAtiva?.id })
   const turno = useAvancarTurno({ encontroApi, cards, mesaId, sessaoId: sessaoAtiva?.id, aplicarHp })
-  const tokensApi = useTokensMapa(cena?.id, mesaId)
-  const desenhosApi = useDesenhosMapa(cena?.id)
+  const tokensApi = useTokensMapa(cena?.id, mesaId, cena?.ativo)
+  const desenhosApi = useDesenhosMapa(cena?.id, mesaId, cena?.ativo)
   const cardsPorFicha = useMemo(() => Object.fromEntries(cards.map(c => [c.id, c])), [cards])
   const campoCa = camposCombate.find(cc => ehCampoDefesa(cc.nome)) || null
 
@@ -268,7 +269,7 @@ export default function MapaPage() {
   const visaoLigada = paredes.ativa && blocos.length > 0 && origens.length > 0 && !verTudo
   const larguraCena = cena?.largura
   const alturaCena = cena?.altura
-  // ponytail: a CamadaVisao recalcula a cada movimento de token (O(pontas × segmentos) por origem); se pesar, limitar a frequência
+  // ponytail: cada posição nova de uma origem custa O(pontas × segmentos); o resto vem do cache (caminhoVisivel)
   const tokensNaTela = (verTudo ? tokensVisuais : tokensVisuais.filter(tt => tokenVisivelParaJogador(tt, nevoa)))
     .filter(tt => !visaoLigada || tt.meu || origens.some(o => enxerga(o, tt, blocos)))
   const selecionado = tokensNaTela.find(tt => tt.id === selecionadoId) || null
@@ -280,26 +281,28 @@ export default function MapaPage() {
   const fontes = useMemo(() => fontesDeLuz({ atmosfera, tokens: tokensNaTela, grade }), [atmosfera, tokensNaTela, grade])
   // Luz nunca atravessa parede (independe de a linha de visão estar ligada)
   const chaveFontes = fontes.map(f => `${f.id},${f.x},${f.y},${f.raioPx}`).join('|')
+  const escura = atmosfera.luz.escuridao > 0.02 // sem escuridão a CamadaLuz não desenha nada
   const recortes = useMemo(
-    () => (blocos.length && larguraCena ? recortesDasFontes(chaveFontes, blocos, { largura: larguraCena, altura: alturaCena }) : undefined),
-    [chaveFontes, blocos, larguraCena, alturaCena],
+    () => (escura && blocos.length && larguraCena ? recortesDasFontes(chaveFontes, blocos, { largura: larguraCena, altura: alturaCena }) : undefined),
+    [escura, chaveFontes, blocos, larguraCena, alturaCena],
   )
   const densidade = camadas.efeitos === false ? 0
-    : particulasLigadas(preferencias.efeitos, reduzido) ? 1
-      : preferencias.efeitos === 'sutis' && !reduzido ? 0.5 : 0
+    : particulasLigadas(nivelEfeitos, reduzido) ? 1
+      : nivelEfeitos === 'sutis' && !reduzido ? 0.5 : 0
   const somVolume = preferencias.som_acao_ativo && camadas.som !== false ? preferencias.som_acao_volume : 0
   const efeitoAtual = efeitos.find(e => e.id === efeitoEscolhido) || efeitos[0] || null
   // Efeitos de ação já resolvidos para px do mapa (jogador não vê o que cai só sob a névoa)
   const ativosVfx = useMemo(() => {
     const tokens = tokensApi.tokens.map(tt => ({ ...tt, x: tokensApi.remotos[tt.id]?.x ?? tt.x, y: tokensApi.remotos[tt.id]?.y ?? tt.y }))
     return vfx.eventos.flatMap(e => {
+      if (e.evento.mapa && e.evento.mapa !== cenaId) return [] // ponto de outra cena
       const r = resolverVfx(e.evento, { tokens, efeitos, grade })
       if (!r || (!verTudo && !r.para.some(p => pontoRevelado(nevoa, p)))) return []
       // F63: efeito cujo destino nenhuma origem enxerga não aparece para o jogador
       if (visaoLigada && !r.para.some(p => origensDaChave(chaveOrigens).some(o => enxerga(o, p, blocos)))) return []
       return [{ ...r, id: e.id, inicio: e.em }]
     })
-  }, [vfx.eventos, tokensApi.tokens, tokensApi.remotos, efeitos, grade, verTudo, nevoa, visaoLigada, chaveOrigens, blocos])
+  }, [vfx.eventos, cenaId, tokensApi.tokens, tokensApi.remotos, efeitos, grade, verTudo, nevoa, visaoLigada, chaveOrigens, blocos])
 
   async function gravarAtmosfera() {
     const g = gravandoAtm.current
@@ -524,7 +527,7 @@ export default function MapaPage() {
             {ferramentaAtiva === 'efeito' && !colocando && efeitoAtual && (
               <EditorEfeito
                 ctx={ctx} largura={cena.largura} altura={cena.altura}
-                onSoltar={({ de, para }) => vfx.disparar({ efeito: efeitoAtual, de, para: [para] })}
+                onSoltar={({ de, para }) => vfx.disparar({ mapa: cena.id, efeito: efeitoAtual, de, para: [para] })}
               />
             )}
             {area && (
@@ -585,7 +588,7 @@ export default function MapaPage() {
 
   return (
     <div className="h-[100dvh] flex flex-col bg-void overflow-hidden">
-      <header className="relative h-12 shrink-0 flex items-center gap-1 sm:gap-2 px-2 sm:px-3 border-b border-border bg-bg/90 backdrop-blur z-20">
+      <header className="relative h-12 shrink-0 flex items-center gap-1 sm:gap-2 px-2 sm:px-3 border-b border-border bg-bg/95 z-20">
         <button onClick={() => navigate(voltarPara)} className="text-accent-400 hover:text-ink text-sm px-1 sm:px-2 shrink-0">
           ← <span className="hidden sm:inline">{t('Voltar')}</span>
         </button>

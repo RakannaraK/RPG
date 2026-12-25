@@ -1,14 +1,18 @@
 import { useState, useEffect, useCallback, useRef, useId } from 'react'
 import { planejarTroca } from '../lib/combateAvancado'
+import { aplicarEvento, aplicarEventoCombate, ordenarCombatentes } from '../lib/linhasFicha'
 import { supabase } from '../lib/supabase'
 import { t } from '../i18n'
+
+const COMBATE_VAZIO = { combatentes: [], condicoes: [] }
 
 /**
  * Fase 14 — encontro de combate dentro de uma sessão.
  *
  * Carrega o encontro ATIVO da sessão (um por vez) + seus combatentes e condições
  * ativas, e expõe as ações de combate. Estado de turno/rodada vive em `encontros`
- * e propaga via Realtime (todos veem o mesmo turno). Reconexão re-sincroniza.
+ * e propaga via Realtime (todos veem o mesmo turno). F72: o evento já traz a linha
+ * que mudou, então ele é aplicado direto; só a reconexão consulta tudo de novo.
  *
  * Sub-fases: 14.1 criar/combatentes · 14.2 iniciativa · 14.3 turnos ·
  * 14.4 condições · 14.5 HP/dano.
@@ -18,42 +22,60 @@ export function useEncontro(sessaoId, mesaId) {
   // canal já existente e o segundo `.on()` estoura (F34: Escudo + banner na mesma tela).
   const idCanal = useId().replace(/[^a-zA-Z0-9]/g, '')
   const [encontro, setEncontro] = useState(null)
-  const [combatentes, setCombatentes] = useState([])
-  const [condicoes, setCondicoes] = useState([])
+  const [combate, setCombate] = useState(COMBATE_VAZIO)
+  const { combatentes, condicoes } = combate
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [conectado, setConectado] = useState(false)
 
+  const encontroId = encontro?.id || null
   const encontroIdRef = useRef(null)
-  const carregarRef = useRef(null)
-  const jaConectouRef = useRef(false)
+  const nascidoRef = useRef(null)       // encontro que começou com esta tela já aberta
+  const timerRef = useRef(null)
+  // Resposta de pedido velho não passa por cima da de um novo, e o evento que chega
+  // durante uma carga é reaplicado sobre a resposta dela.
+  const pedidoRef = useRef(0)
+  const pedidoCombateRef = useRef(0)
+  const cargasNoArRef = useRef(new Set()) // uma lista de eventos recebidos por carga
 
-  const carregarCombatentes = useCallback(async (encontroId) => {
-    const { data: combData } = await supabase
-      .from('combatentes')
-      .select('*')
-      .eq('encontro_id', encontroId)
-      .order('ordem', { ascending: true })
-      .order('created_at', { ascending: true })
-    const lista = combData || []
-    setCombatentes(lista)
+  const anotar = useCallback(evento => cargasNoArRef.current.forEach(lista => lista.push(evento)), [])
 
-    const ids = lista.map(c => c.id)
-    if (ids.length > 0) {
-      const { data: condData } = await supabase
-        .from('condicoes_ativas')
-        .select('*')
-        .in('combatente_id', ids)
-      setCondicoes(condData || [])
-    } else {
-      setCondicoes([])
+  /** Troca o encontro aberto (ou null) e descarta a carga que ainda estiver no ar. */
+  const abrirEncontro = useCallback(enc => {
+    pedidoRef.current++
+    if ((enc?.id || null) !== encontroIdRef.current) setCombate(COMBATE_VAZIO)
+    encontroIdRef.current = enc?.id || null
+    setEncontro(enc)
+  }, [])
+
+  const carregarCombatentes = useCallback(async (id) => {
+    const meu = ++pedidoCombateRef.current
+    const chegando = []
+    cargasNoArRef.current.add(chegando)
+    try {
+      const { data: combData, error: err } = await supabase.from('combatentes').select('*').eq('encontro_id', id)
+      if (err) return // falhou: fica o que já estava na tela
+      let condData = []
+      if (combData.length > 0) {
+        const resp = await supabase.from('condicoes_ativas').select('*').in('combatente_id', combData.map(c => c.id))
+        condData = resp.data || []
+      }
+      if (meu !== pedidoCombateRef.current || id !== encontroIdRef.current) return
+      setCombate(chegando.reduce(
+        (c, evento) => aplicarEventoCombate(c, evento, id),
+        { combatentes: ordenarCombatentes(combData), condicoes: condData }
+      ))
+    } finally {
+      cargasNoArRef.current.delete(chegando)
     }
   }, [])
 
+  // Não volta a ligar `loading`: recarga de fundo não pisca a tela.
   const carregar = useCallback(async () => {
     if (!sessaoId) return
-    setLoading(true)
-    setError('')
+    const meu = ++pedidoRef.current
+    const chegando = []
+    cargasNoArRef.current.add(chegando)
     try {
       const { data, error: err } = await supabase
         .from('encontros')
@@ -62,56 +84,96 @@ export function useEncontro(sessaoId, mesaId) {
         .eq('ativo', true)
         .order('created_at', { ascending: false })
         .limit(1)
+      if (meu !== pedidoRef.current) return
       if (err) throw err
-      const enc = data?.[0] || null
-      setEncontro(enc)
-      encontroIdRef.current = enc?.id || null
+      const enc = chegando
+        .filter(evento => evento.table === 'encontros' && evento.eventType === 'UPDATE')
+        .reduce((linhas, evento) => aplicarEvento(linhas, evento), data || [])[0] || null
+      setError('')
+      abrirEncontro(enc)
       if (enc) await carregarCombatentes(enc.id)
-      else { setCombatentes([]); setCondicoes([]) }
     } catch (err) {
       setError(err.message || t('Erro ao carregar combate.'))
     } finally {
+      cargasNoArRef.current.delete(chegando)
       setLoading(false)
     }
-  }, [sessaoId, carregarCombatentes])
+  }, [sessaoId, abrirEncontro, carregarCombatentes])
+
+  // Os dois canais caem e voltam juntos: uma recarga só para os dois.
+  const recarregarEmBreve = useCallback(() => {
+    timerRef.current ??= setTimeout(() => { timerRef.current = null; carregar() }, 250)
+  }, [carregar])
 
   useEffect(() => { carregar() }, [carregar])
-  carregarRef.current = carregar
 
-  // Realtime — encontro (sessão), combatentes e condições
+  // Realtime — o encontro da sessão (começou, virou o turno, acabou)
   useEffect(() => {
     if (!sessaoId) return
-    jaConectouRef.current = false
-    const recarregarCombatentesSeAtual = payload => {
-      const encId = payload.new?.encontro_id || payload.old?.encontro_id
-      if (encId && encId === encontroIdRef.current) carregarCombatentes(encId)
-    }
+    let vivo = true
+    let jaConectou = false
     const channel = supabase
       .channel(`encontro-sessao-${sessaoId}-${idCanal}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'encontros', filter: `sessao_id=eq.${sessaoId}` }, payload => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'encontros', filter: `sessao_id=eq.${sessaoId}` }, evento => {
+        if (!vivo) return
+        // DELETE pode vir de qualquer mesa do site: só o do encontro aberto interessa
+        if (evento.eventType === 'DELETE' && evento.old?.id !== encontroIdRef.current) return
+        anotar(evento)
+        if (evento.eventType === 'INSERT') nascidoRef.current = evento.new?.id
         // Mudança de turno/rodada: atualiza só o encontro sem recarregar tudo
-        if (payload.eventType === 'UPDATE' && payload.new?.id === encontroIdRef.current) {
-          setEncontro(prev => (prev ? { ...prev, ...payload.new } : payload.new))
-          if (payload.new.ativo === false) carregarRef.current?.()
+        if (evento.new?.id && evento.new.id === encontroIdRef.current) {
+          setEncontro(prev => (prev ? { ...prev, ...evento.new } : evento.new))
+          if (evento.new.ativo === false) carregar()
         } else {
-          carregarRef.current?.()
+          carregar()
         }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'combatentes' }, recarregarCombatentesSeAtual)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'condicoes_ativas' }, () => {
-        if (encontroIdRef.current) carregarCombatentes(encontroIdRef.current)
       })
       .subscribe(status => {
-        if (status === 'SUBSCRIBED') {
-          if (jaConectouRef.current) carregarRef.current?.()
-          jaConectouRef.current = true
-          setConectado(true)
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          setConectado(false)
-        }
+        if (!vivo) return
+        setConectado(status === 'SUBSCRIBED')
+        if (status !== 'SUBSCRIBED') return
+        if (jaConectou) recarregarEmBreve()
+        jaConectou = true
       })
-    return () => { supabase.removeChannel(channel) }
-  }, [sessaoId, carregarCombatentes])
+    return () => {
+      vivo = false
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+      supabase.removeChannel(channel)
+    }
+  }, [sessaoId, idCanal, anotar, carregar, recarregarEmBreve])
+
+  // Realtime — combatentes e condições do encontro aberto. DELETE não aceita filtro
+  // no Realtime e só traz o id: vem em assinatura própria e o que não é daqui é ignorado.
+  useEffect(() => {
+    if (!encontroId) return
+    let vivo = true
+    let jaConectou = false
+    const receber = evento => {
+      if (encontroId !== encontroIdRef.current) return // o combate já foi trocado
+      anotar(evento)
+      setCombate(prev => aplicarEventoCombate(prev, evento, encontroId))
+    }
+    const channel = supabase
+      .channel(`combate-${encontroId}-${idCanal}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'combatentes', filter: `encontro_id=eq.${encontroId}` }, receber)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'combatentes' }, receber)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'condicoes_ativas' }, receber)
+      .subscribe(status => {
+        if (!vivo || status !== 'SUBSCRIBED') return
+        if (jaConectou) recarregarEmBreve()
+        // Combate recém-iniciado: quem entrou antes de este canal ouvir só aparece buscando.
+        else if (nascidoRef.current === encontroId) carregarCombatentes(encontroId)
+        jaConectou = true
+      })
+    return () => { vivo = false; supabase.removeChannel(channel) }
+  }, [encontroId, idCanal, anotar, carregarCombatentes, recarregarEmBreve])
+
+  const setCombatentes = fn => setCombate(prev => ({ ...prev, combatentes: fn(prev.combatentes) }))
+  const setCondicoes = fn => setCombate(prev => ({ ...prev, condicoes: fn(prev.condicoes) }))
+  // Linha que acabei de gravar: entra como evento, porque o do Realtime pode chegar antes.
+  const inserirAqui = (table, linhas) => setCombate(prev =>
+    linhas.reduce((c, nova) => aplicarEventoCombate(c, { table, eventType: 'INSERT', new: nova }, encontroId), prev))
 
   // ---- Ações do encontro ----
   async function iniciarCombate(titulo) {
@@ -121,10 +183,7 @@ export function useEncontro(sessaoId, mesaId) {
       .select()
       .single()
     if (err) throw err
-    setEncontro(data)
-    encontroIdRef.current = data.id
-    setCombatentes([])
-    setCondicoes([])
+    abrirEncontro(data)
     return data
   }
 
@@ -132,10 +191,7 @@ export function useEncontro(sessaoId, mesaId) {
     if (!encontro) return
     const { error: err } = await supabase.from('encontros').update({ ativo: false }).eq('id', encontro.id)
     if (err) throw err
-    setEncontro(null)
-    encontroIdRef.current = null
-    setCombatentes([])
-    setCondicoes([])
+    abrirEncontro(null)
   }
 
   // Adiciona combatentes a partir de fichas (jogadores). `fichas`: [{ id, nome }]
@@ -145,17 +201,13 @@ export function useEncontro(sessaoId, mesaId) {
     const novos = fichas
       .filter(f => !jaPresentes.has(f.id))
       .map(f => ({
-        encontro_id: encontro.id,
         ficha_id: f.id,
         nome: f.nome || 'Personagem',
         tipo: 'jogador',
         hp_atual: null,
         hp_maximo: null,
       }))
-    if (novos.length === 0) return
-    const { error: err } = await supabase.from('combatentes').insert(novos)
-    if (err) throw err
-    await carregarCombatentes(encontro.id)
+    await adicionarCombatentes(novos)
   }
 
   // Adiciona inimigos/NPCs efêmeros. quantidade>1 gera "Nome 1..N"
@@ -166,7 +218,6 @@ export function useEncontro(sessaoId, mesaId) {
     const caN = ca !== '' && ca != null ? Number(ca) : null
     const base = (nome || '').trim() || (tipo === 'aliado' ? t('Aliado') : tipo === 'npc' ? t('NPC') : t('Inimigo'))
     const linhas = Array.from({ length: qtd }, (_, i) => ({
-      encontro_id: encontro.id,
       ficha_id: null,
       nome: qtd > 1 ? `${base} ${i + 1}` : base,
       tipo,
@@ -174,9 +225,7 @@ export function useEncontro(sessaoId, mesaId) {
       hp_maximo: hpN,
       ca: caN,
     }))
-    const { error: err } = await supabase.from('combatentes').insert(linhas)
-    if (err) throw err
-    await carregarCombatentes(encontro.id)
+    await adicionarCombatentes(linhas)
   }
 
   // F31.2 — insere combatentes já montados (invocação do bestiário) e devolve as linhas
@@ -187,7 +236,7 @@ export function useEncontro(sessaoId, mesaId) {
       .insert(linhas.map(l => ({ ...l, encontro_id: encontro.id })))
       .select()
     if (err) throw err
-    await carregarCombatentes(encontro.id)
+    inserirAqui('combatentes', data || [])
     return data || []
   }
 
@@ -231,7 +280,7 @@ export function useEncontro(sessaoId, mesaId) {
       .from('encontros')
       .update({ turno_atual: turno, rodada })
       .eq('id', encontro.id)
-    if (err) { await carregarRef.current?.(); throw err }
+    if (err) { await carregar(); throw err }
     return { turno, rodada, expiradas }
   }
 
@@ -294,7 +343,7 @@ export function useEncontro(sessaoId, mesaId) {
     }
     const { data, error: err } = await supabase.from('condicoes_ativas').insert(payload).select().single()
     if (err) throw err
-    setCondicoes(prev => [...prev, data])
+    inserirAqui('condicoes_ativas', [data])
     return data
   }
 

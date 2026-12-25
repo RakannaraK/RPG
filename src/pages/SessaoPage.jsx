@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -10,6 +10,7 @@ import { useAplicarHp } from '../hooks/useAplicarHp'
 import { useEncontro } from '../hooks/useEncontro'
 import { useRolagem } from '../hooks/useRolagem'
 import { useMembrosMesa } from '../hooks/useMembrosMesa'
+import { useAoVoltar } from '../hooks/useAoVoltar'
 import { useExtensoesMesa } from '../hooks/useExtensoesMesa'
 import { enviarVfx } from '../hooks/useVfxMapa'
 import { calcularDescanso } from '../lib/restEngine'
@@ -73,6 +74,9 @@ export default function SessaoPage() {
   // um hook, porque a virada de turno (aqui e no mapa) aplica efeito contínuo.
   const handleAplicarHp = useAplicarHp({ cards, encontroApi, mesaId, sessaoId })
   const { membros } = useMembrosMesa(mesaId) // F53 — responsável por combatente
+  // RT-06 — <details> fechado só esconde: os painéis montam na primeira abertura
+  const [abriuNotas, setAbriuNotas] = useState(false)
+  const [abriuDesafios, setAbriuDesafios] = useState(false)
   const extensoes = useExtensoesMesa(mesaId) // F57 — efeitos visuais das ações
 
   // 14.4 + 20.5 + 32.3 — próximo turno com expiração de condições, custo por
@@ -334,10 +338,13 @@ export default function SessaoPage() {
   const [lateral, setLateral] = useState('feed')
   const chat = useChatMesa(mesaId, session?.user?.id)
 
+  const carregarRef = useRef(null)
+  useAoVoltar(() => carregarRef.current?.(true)) // o mestre pode ter encerrado ou mudado o meu papel
+
   useEffect(() => {
-    async function carregar() {
-      setLoading(true)
-      setError('')
+    async function carregar(naVolta = false) {
+      if (!naVolta) setLoading(true)
+      if (!naVolta) setError('')
       try {
         const { data, error: err } = await supabase
           .from('sessoes')
@@ -366,12 +373,12 @@ export default function SessaoPage() {
         }
         setIsMestre(gestor)
       } catch (err) {
-        setError(err.message || t('Erro ao carregar sessão.'))
+        if (!naVolta) setError(err.message || t('Erro ao carregar sessão.'))
       } finally {
         setLoading(false)
       }
     }
-    if (session && sessaoId) carregar()
+    if (session && sessaoId) { carregarRef.current = carregar; carregar() }
   }, [session, sessaoId, mesaId])
 
   if (loading) {
@@ -524,19 +531,19 @@ export default function SessaoPage() {
         <PainelCalendario mesaId={mesaId} isGestor={isMestre && sessao.ativa} sessaoId={sessao.ativa ? sessaoId : null} recolhivel />
 
         {/* F29.3 — notas (o plano do mestre à mão durante a sessão) */}
-        <details className="mb-6 rounded-xl border border-purple-900 bg-slate-900/60">
+        <details className="mb-6 rounded-xl border border-purple-900 bg-slate-900/60" onToggle={e => { if (e.currentTarget.open) setAbriuNotas(true) }}>
           <summary className="cursor-pointer px-4 py-3 text-purple-200 text-sm font-medium"><span className="inline-flex items-center gap-2 align-middle"><Ilustra nome="nota" tamanho={18} /> {t('Notas')}</span></summary>
           <div className="px-4 pb-4">
-            <PainelNotas mesaId={mesaId} meuId={session?.user?.id} />
+            {abriuNotas && <PainelNotas mesaId={mesaId} meuId={session?.user?.id} />}
           </div>
         </details>
 
         {/* F28.5 — desafios de minigame durante a sessão */}
         {sessao.ativa && (
-          <details className="mb-6 rounded-xl border border-purple-900 bg-slate-900/60">
+          <details className="mb-6 rounded-xl border border-purple-900 bg-slate-900/60" onToggle={e => { if (e.currentTarget.open) setAbriuDesafios(true) }}>
             <summary className="cursor-pointer px-4 py-3 text-purple-200 text-sm font-medium"><span className="inline-flex items-center gap-2 align-middle"><Ilustra nome="jogo" tamanho={18} /> {t('Desafios de minigame')}</span></summary>
             <div className="px-4 pb-4">
-              <PainelDesafios mesaId={mesaId} meuId={session?.user?.id} isGestor={isMestre} sessaoId={sessaoId} />
+              {abriuDesafios && <PainelDesafios mesaId={mesaId} meuId={session?.user?.id} isGestor={isMestre} sessaoId={sessaoId} />}
             </div>
           </details>
         )}

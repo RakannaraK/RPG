@@ -9,6 +9,19 @@ import { useAuth } from '../context/AuthContext'
  */
 const cache = new Map() // uid -> { username, avatar_url }
 const EVENTO = 'dp-perfil-mudou'
+const buscas = new Map() // uid -> promessa em andamento (montagens juntas buscam uma vez)
+
+function buscarPerfil(uid) {
+  if (cache.has(uid)) return Promise.resolve()
+  if (!buscas.has(uid)) {
+    buscas.set(uid, supabase.from('profiles').select('username, avatar_url').eq('id', uid).single()
+      .then(({ data }) => {
+        buscas.delete(uid)
+        if (data) cache.set(uid, data)
+      }))
+  }
+  return buscas.get(uid)
+}
 
 export function perfilMudou(uid, patch) {
   cache.set(uid, { ...(cache.get(uid) || {}), ...patch })
@@ -25,14 +38,7 @@ export function usePerfil() {
   useEffect(() => {
     if (!uid) return
     let vivo = true
-    if (!cache.has(uid)) {
-      supabase.from('profiles').select('username, avatar_url').eq('id', uid).single()
-        .then(({ data }) => {
-          if (!data) return
-          cache.set(uid, data)
-          if (vivo) setPerfil(data)
-        })
-    }
+    buscarPerfil(uid).then(() => { if (vivo && cache.has(uid)) setPerfil(cache.get(uid)) })
     const mudou = e => { if (e.detail === uid) setPerfil({ ...cache.get(uid) }) }
     window.addEventListener(EVENTO, mudou)
     return () => { vivo = false; window.removeEventListener(EVENTO, mudou) }

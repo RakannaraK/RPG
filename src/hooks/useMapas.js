@@ -2,15 +2,21 @@ import { useState, useEffect, useCallback, useRef, useId } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { caminhoNoBucket, redimensionarImagem, lerDimensoes, extensaoDe } from '../lib/imageUtils'
+import { enviarArquivo } from '../lib/enviarArquivo'
+import { ouvirMapa } from '../lib/canalMapa'
 import { t } from '../i18n'
 
 const BUCKET = 'fichas-imagens'
 const MAX_LADO = 4096
 const MAX_BYTES = 10 * 1024 * 1024
+const LADO_MINI = 160
+const MAX_MINI = 300 * 1024
+// `<imagem>.mini.webp` (o nome não muda quando o navegador só gera JPEG; o contentType vale)
+export const caminhoDaMini = path => `${path}.mini.webp`
 
 async function removerArquivo(path) {
   if (!path) return
-  try { await supabase.storage.from(BUCKET).remove([path]) } catch { /* best-effort (política de DELETE) */ }
+  try { await supabase.storage.from(BUCKET).remove([path, caminhoDaMini(path)]) } catch { /* best-effort (política de DELETE) */ }
 }
 
 /**
@@ -32,6 +38,9 @@ export function useMapas(mesaId) {
   const [loading, setLoading] = useState(true)
   const [indisponivel, setIndisponivel] = useState(false)
   const canalRef = useRef(null)
+  const idsRef = useRef(new Set())
+  const gravadasRef = useRef({}) // cena → hora da minha última gravação
+  useEffect(() => { idsRef.current = new Set(mapas.map(m => m.id)) }, [mapas])
 
   const fetchAll = useCallback(async () => {
     if (!mesaId) return
@@ -59,24 +68,37 @@ export function useMapas(mesaId) {
   useEffect(() => {
     if (!mesaId) return
     let jaConectou = false
+    let espera
     const canal = supabase
       .channel(`mapas-${mesaId}-${idCanal}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'mapas', filter: `mesa_id=eq.${mesaId}` }, () => fetchAll())
-      .on('broadcast', { event: 'recarregar' }, () => fetchAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mapas', filter: `mesa_id=eq.${mesaId}` }, p => {
+        // UPDATE de cena conhecida já traz a linha: mescla (coluna grande que não mudou pode não vir).
+        // Evento truncado (> 1 MB) chega com `errors`: aí busca.
+        if (p.eventType !== 'UPDATE' || p.errors?.length || !idsRef.current.has(p.new.id)) fetchAll()
+        else if (Date.now() - (gravadasRef.current[p.new.id] || 0) < 5000) {
+          // Eco da minha gravação: pode chegar depois da seguinte, e mesclar voltaria a névoa
+          // um traço atrás. A tela já tem o que gravei; busca uma vez quando eu parar.
+          clearTimeout(espera)
+          espera = setTimeout(fetchAll, 2000)
+        } else setMapas(prev => prev.map(m => (m.id === p.new.id ? { ...m, ...p.new } : m)))
+      })
       .subscribe(status => {
         if (status === 'SUBSCRIBED') {
           if (jaConectou) fetchAll()
           jaConectou = true
         }
       })
-    canalRef.current = canal
+    const aviso = ouvirMapa(mesaId, { mapas_recarregar: () => fetchAll() })
+    canalRef.current = aviso
     return () => {
+      clearTimeout(espera)
       canalRef.current = null
+      aviso.parar()
       supabase.removeChannel(canal)
     }
-  }, [mesaId, fetchAll])
+  }, [mesaId, idCanal, fetchAll])
 
-  const avisar = () => canalRef.current?.send({ type: 'broadcast', event: 'recarregar', payload: {} })
+  const avisar = () => canalRef.current?.enviar('mapas_recarregar', {})
 
   /** Envia a imagem (sempre recomprimida, ≤ 4096 px, ≤ 10 MB) e cria a cena. */
   async function criar({ nome, arquivo }) {
@@ -87,16 +109,19 @@ export function useMapas(mesaId) {
     const { largura, altura } = await lerDimensoes(comprimida)
     const path = `${session.user.id}/mapas/${mesaId}/${Date.now()}.${extensaoDe(comprimida)}`
 
-    const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, comprimida, { contentType: comprimida.type })
-    if (upErr) throw upErr
-    const { data: url } = supabase.storage.from(BUCKET).getPublicUrl(path)
+    const url = await enviarArquivo(BUCKET, path, comprimida)
+    try {
+      // miniatura do painel de cenas; sem ela o painel usa a original
+      const mini = await redimensionarImagem(comprimida, LADO_MINI, true)
+      if (mini.size <= MAX_MINI) await enviarArquivo(BUCKET, caminhoDaMini(path), mini)
+    } catch { /* best-effort */ }
 
     const { data, error } = await supabase
       .from('mapas')
       .insert({
         mesa_id: mesaId,
         nome: (nome || '').trim() || arquivo.name.replace(/\.[^.]+$/, ''),
-        imagem_url: url.publicUrl,
+        imagem_url: url,
         imagem_path: path,
         largura,
         altura,
@@ -125,8 +150,10 @@ export function useMapas(mesaId) {
   }
 
   async function atualizar(id, patch) {
+    gravadasRef.current[id] = Date.now()
     const { error } = await supabase.from('mapas').update(patch).eq('id', id)
     if (error) throw error
+    gravadasRef.current[id] = Date.now()
     setMapas(prev => prev.map(m => (m.id === id ? { ...m, ...patch } : m)))
   }
 

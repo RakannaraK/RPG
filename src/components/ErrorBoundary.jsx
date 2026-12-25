@@ -26,6 +26,8 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.erro) return this.props.children
+    // Pedaços pequenos (uma carta do feed) passam `fallback`, inclusive null
+    if (this.props.fallback !== undefined) return this.props.fallback
 
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-bg">

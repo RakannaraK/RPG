@@ -4,7 +4,10 @@ import { supabase } from '../lib/supabase'
 import { faixasDaBarra, textoVida } from '../lib/barraVida'
 import { t } from '../i18n'
 
-const INTERVALO = 3000 // ms — o overlay não usa Realtime (é anônimo); pergunta de novo
+// ms — o overlay não usa Realtime (é anônimo); pergunta de novo
+const EM_COMBATE = 3000
+const FORA_DE_COMBATE = 10000
+const LINK_INVALIDO = 60000 // o mestre pode religar o mesmo link
 
 const COR_NIVEL = { cheia: '#22c55e', media: '#eab308', baixa: '#ef4444', vazia: '#ef4444' }
 
@@ -54,16 +57,35 @@ export default function OverlayPage() {
 
   useEffect(() => {
     let vivo = true
+    let timer
+    let emVoo = false
+    let ultima = ''
+    let mexeuEm = 0
     async function buscar() {
-      const { data, error } = await supabase.rpc('overlay_dados', { p_token: token })
-      if (!vivo) return
-      if (error) { setErro(t('Overlay ainda não ativado neste banco (sql/fase34_overlay.sql).')); return }
-      setErro('')
-      setDados(data ?? null)
+      clearTimeout(timer)
+      if (emVoo || document.hidden) return // escondida: o visibilitychange retoma
+      emVoo = true
+      let espera = FORA_DE_COMBATE
+      try {
+        const { data, error } = await supabase.rpc('overlay_dados', { p_token: token })
+        if (!vivo) return
+        if (error) setErro(t('Overlay ainda não ativado neste banco (sql/fase34_overlay.sql).'))
+        else {
+          setErro('')
+          setDados(data ?? null)
+          // rápido em combate e enquanto algo muda (vida, rolagem): o turno pode estar escondido
+          const agora = JSON.stringify(data)
+          if (agora !== ultima) { ultima = agora; mexeuEm = Date.now() }
+          const mexendo = data?.turno || Date.now() - mexeuEm < 300_000
+          espera = !data ? LINK_INVALIDO : mexendo ? EM_COMBATE : FORA_DE_COMBATE
+        }
+      } catch { /* sem rede: tenta no próximo */ }
+      finally { emVoo = false }
+      if (vivo) timer = setTimeout(buscar, espera)
     }
     buscar()
-    const id = setInterval(buscar, INTERVALO)
-    return () => { vivo = false; clearInterval(id) }
+    document.addEventListener('visibilitychange', buscar)
+    return () => { vivo = false; clearTimeout(timer); document.removeEventListener('visibilitychange', buscar) }
   }, [token])
 
   if (erro) return <p className="p-4 text-red-300 text-sm">{erro}</p>

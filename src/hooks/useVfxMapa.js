@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { supabase } from '../lib/supabase'
+import { ouvirMapa, enviarAvulso } from '../lib/canalMapa'
 
 const VIDA_MS = 3000
 const MAX_SIMULTANEOS = 8
 
 /**
  * Fase 59 — efeitos de ação (só broadcast, nada gravado).
- * Tópico FIXO `vfx-${mesaId}` (páginas diferentes precisam se ouvir): monte UMA vez por página.
+ * Vai pelo canal privado do mapa (`lib/canalMapa.js`): páginas diferentes precisam se ouvir.
  * O que chega é não confiável: aqui só se guarda o que tem cara de objeto; `resolverVfx` normaliza.
  */
 export function useVfxMapa(mesaId) {
@@ -23,21 +23,18 @@ export function useVfxMapa(mesaId) {
 
   useEffect(() => {
     if (!mesaId) return
-    const canal = supabase
-      .channel(`vfx-${mesaId}`)
-      .on('broadcast', { event: 'vfx' }, ({ payload }) => mostrar(payload))
-      .subscribe()
+    const canal = ouvirMapa(mesaId, { vfx: mostrar })
     canalRef.current = canal
     return () => {
       canalRef.current = null
-      supabase.removeChannel(canal)
+      canal.parar()
       setEventos([])
     }
   }, [mesaId, mostrar])
 
   const disparar = useCallback(evento => {
     mostrar(evento)
-    canalRef.current?.send({ type: 'broadcast', event: 'vfx', payload: evento })
+    canalRef.current?.enviar('vfx', evento)
   }, [mostrar])
 
   return { eventos, disparar }
@@ -45,11 +42,5 @@ export function useVfxMapa(mesaId) {
 
 /** Para página que não mostra o mapa: manda por HTTP, sem assinar, e larga o canal. */
 export async function enviarVfx(mesaId, evento) {
-  const canal = supabase.channel(`vfx-${mesaId}`)
-  try {
-    // httpSend é o envio por HTTP explícito; o send() sem assinar cai nele, mas com aviso de descontinuação
-    await canal.httpSend('vfx', evento)
-  } finally {
-    supabase.removeChannel(canal)
-  }
+  await enviarAvulso(mesaId, 'vfx', evento)
 }

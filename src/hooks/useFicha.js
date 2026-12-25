@@ -39,7 +39,9 @@ export function useFicha(fichaId) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  const fetchFicha = useCallback(async () => {
+  // `naVolta`: releitura ao voltar para a aba. Se falhar (rede ainda voltando), a
+  // ficha continua na tela em vez de virar mensagem de erro.
+  const fetchFicha = useCallback(async (naVolta = false) => {
     if (!fichaId) return
     setLoading(true)
     setError(null)
@@ -66,7 +68,7 @@ export function useFicha(fichaId) {
       setFicha(fichaData)
       setValoresAtributos(sorted)
     } catch (err) {
-      setError(err.message || t('Erro ao carregar ficha.'))
+      if (naVolta !== true) setError(err.message || t('Erro ao carregar ficha.'))
     } finally {
       setLoading(false)
     }

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { escolherSessao } from '../lib/sessaoAuth'
 
 const AuthContext = createContext(null)
 
@@ -13,8 +14,8 @@ export function AuthProvider({ children }) {
       setLoading(false)
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento, nova) => {
+      setSession(anterior => escolherSessao(anterior, evento, nova))
     })
 
     return () => subscription.unsubscribe()

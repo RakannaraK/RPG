@@ -558,4 +558,9 @@ export default {
   'Última atualização: 11 de dezembro de 2026': 'Última actualización: 11 de diciembre de 2026',
   'Quantidade: {n}': 'Cantidad: {n}',
   'Este personagem é de 5e. Use uma mesa com o modelo Fantasia 5e para importar.': 'Este personaje es de 5e. Usa una mesa con la plantilla Fantasia 5e para importarlo.',
+  'Automático': 'Automático',
+  'Completos em aparelhos bons, sutis em aparelhos fracos.': 'Completos en equipos buenos, sutiles en equipos modestos.',
+  'Dados demais numa rolagem só (máximo 500).': 'Demasiados dados en una sola tirada (máximo 500).',
+  'Seu espaço de arquivos está cheio (100 MB). Apague cenas do mapa ou imagens da galeria das fichas para enviar novas.': 'Tu espacio de archivos está lleno (100 MB). Borra escenas del mapa o imágenes de la galería de las fichas para subir nuevas.',
+  'Convidado não envia arquivos. Crie uma conta para enviar.': 'Los invitados no pueden subir archivos. Crea una cuenta para subir.',
 };

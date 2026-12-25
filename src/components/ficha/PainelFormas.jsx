@@ -37,7 +37,8 @@ export default function PainelFormas({ ficha, mesaId, meuId, isDono, onAbrirFich
     setCriaturas(cs.data || [])
   }, [fichaId, mesaId, isDono])
 
-  useEffect(() => { carregar() }, [carregar])
+  // recarrega ao trocar de forma (a lista mostra a vida de cada uma)
+  useEffect(() => { carregar() }, [carregar, ficha?.forma_ativa_id])
 
   const ativa = formas.find(f => f.id === ficha?.forma_ativa_id) || null
 

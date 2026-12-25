@@ -51,6 +51,9 @@ export default function BarraMacros({ ficha, fichaId, mesaId, podeEditar, contex
   // cópia local otimista: salvar não espera o refetch da ficha, que remontava
   // a página e tirava do modo de edição a cada macro adicionada
   const [local, setLocal] = useState(null)
+  // a ficha recarregou: vale o que veio do banco (outra aba pode ter mexido nas macros)
+  const [vistas, setVistas] = useState(ficha?.macros)
+  if (vistas !== ficha?.macros) { setVistas(ficha?.macros); setLocal(null) }
   const macros = local ?? normalizarMacros(ficha?.macros)
   const { registrarRolagem } = useRolagem()
   const { preferencias } = usePreferencias()

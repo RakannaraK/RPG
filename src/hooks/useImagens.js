@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { redimensionarImagem, extensaoDe } from '../lib/imageUtils'
+import { enviarArquivo } from '../lib/enviarArquivo'
 import { t } from '../i18n'
 
 export function useImagens(fichaId) {
@@ -33,20 +34,13 @@ export function useImagens(fichaId) {
     const resized = await redimensionarImagem(file)
     const path = `${donoId}/${fichaId}/${Date.now()}.${extensaoDe(resized)}`
 
-    const { error: uploadErr } = await supabase.storage
-      .from('fichas-imagens')
-      .upload(path, resized, { contentType: resized.type })
-    if (uploadErr) throw uploadErr
-
-    const { data: urlData } = supabase.storage
-      .from('fichas-imagens')
-      .getPublicUrl(path)
+    const url = await enviarArquivo('fichas-imagens', path, resized)
 
     const { data, error: insertErr } = await supabase
       .from('imagens_ficha')
       .insert({
         ficha_id: fichaId,
-        url: urlData.publicUrl,
+        url,
         tipo: tipo || 'outro',
         legenda: legenda || null,
       })

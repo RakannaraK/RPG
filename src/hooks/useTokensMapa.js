@@ -2,21 +2,25 @@ import { useState, useEffect, useCallback, useRef, useId } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { caminhoNoBucket, redimensionarImagem, extensaoDe } from '../lib/imageUtils'
+import { enviarArquivo } from '../lib/enviarArquivo'
+import { ouvirMapa, idValido, pontoValido } from '../lib/canalMapa'
 
-const INTERVALO_ARRASTE_MS = 66 // ~15 posições/s durante o arraste
+const INTERVALO_ARRASTE_MS = 150 // ~7 posições/s; quem recebe desliza entre elas (CamadaTokens)
+const VIDA_ARRASTE_MS = 10_000 // quem caiu no meio do arraste não deixa o token fora do lugar
 
 /**
  * Fase 26.2 — tokens de uma cena.
  *
  * Estado persistente vem do banco (postgres_changes). O arraste em andamento é
- * EFÊMERO: vai por broadcast (`arraste`) e nunca ao banco; só a posição final é
- * gravada, e depois anunciada (`soltou`) para ninguém ficar com posição velha.
+ * EFÊMERO: vai por broadcast (`token_arraste`, canal de `lib/canalMapa.js`) e nunca
+ * ao banco; só a posição final é gravada, e depois anunciada (`token_soltou`).
+ * Token oculto não transmite posição, nem cena que os jogadores ainda não veem (`ativa`).
  *
  * O RLS esconde tokens ocultos do jogador — e com isso também o evento de
- * UPDATE que os oculta. Quem oculta avisa por broadcast `recarregar`.
+ * UPDATE que os oculta. Quem oculta avisa por broadcast `tokens_recarregar`.
  * DELETE chega a todos (o Realtime não aplica RLS em DELETE).
  */
-export function useTokensMapa(mapaId, mesaId) {
+export function useTokensMapa(mapaId, mesaId, ativa) {
   // Nome de canal único por instância: com o mesmo nome o supabase-js devolve o
   // canal já existente e o segundo `.on()` estoura (F34: Escudo + banner na mesma tela).
   const idCanal = useId().replace(/[^a-zA-Z0-9]/g, '')
@@ -25,6 +29,8 @@ export function useTokensMapa(mapaId, mesaId) {
   const [remotos, setRemotos] = useState({}) // id → {x, y} arrastado por outra pessoa agora
   const canalRef = useRef(null)
   const ultimoEnvioRef = useRef(0)
+  const tokensRef = useRef(tokens)
+  useEffect(() => { tokensRef.current = tokens }, [tokens])
 
   const fetchAll = useCallback(async () => {
     if (!mapaId) { setTokens([]); return }
@@ -56,38 +62,56 @@ export function useTokensMapa(mapaId, mesaId) {
       .on('postgres_changes', { event: 'INSERT', ...filtro }, p => upsert(p.new))
       .on('postgres_changes', { event: 'UPDATE', ...filtro }, p => { upsert(p.new); esquecerRemoto(p.new.id) })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tokens_mapa' }, p => {
-        setTokens(prev => prev.filter(t => t.id !== p.old?.id))
+        // DELETE não aceita filtro (chega o do site inteiro): id de fora não mexe em nada.
+        // Fica a assinatura porque apagar a ficha leva o token junto pelo CASCADE.
+        setTokens(prev => (prev.some(t => t.id === p.old?.id) ? prev.filter(t => t.id !== p.old.id) : prev))
       })
-      .on('broadcast', { event: 'arraste' }, ({ payload }) => {
-        setRemotos(prev => ({ ...prev, [payload.id]: { x: payload.x, y: payload.y } }))
-      })
-      .on('broadcast', { event: 'soltou' }, ({ payload }) => {
-        esquecerRemoto(payload.id)
-        setTokens(prev => prev.map(t => (t.id === payload.id ? { ...t, x: payload.x, y: payload.y } : t)))
-      })
-      .on('broadcast', { event: 'recarregar' }, () => fetchAll())
       .subscribe(status => {
         if (status === 'SUBSCRIBED') {
           if (jaConectou) fetchAll()
           jaConectou = true
         }
       })
-    canalRef.current = canal
+    // Só vale o que é desta cena, de token que eu conheço e com números de verdade
+    const daCena = p => p.mapa === mapaId && idValido(p.id) && pontoValido(p) && tokensRef.current.some(t => t.id === p.id)
+    const avisos = mesaId && ouvirMapa(mesaId, {
+      token_arraste: p => {
+        if (!daCena(p)) return
+        const remoto = { x: p.x, y: p.y }
+        setRemotos(prev => ({ ...prev, [p.id]: remoto }))
+        setTimeout(() => setRemotos(prev => {
+          if (prev[p.id] !== remoto) return prev // chegou posição mais nova
+          const { [p.id]: _, ...resto } = prev
+          return resto
+        }), VIDA_ARRASTE_MS)
+      },
+      token_soltou: p => {
+        if (!daCena(p)) return
+        esquecerRemoto(p.id)
+        setTokens(prev => prev.map(t => (t.id === p.id ? { ...t, x: p.x, y: p.y } : t)))
+      },
+      tokens_recarregar: p => { if (p.mapa === mapaId) fetchAll() },
+    })
+    canalRef.current = avisos
     return () => {
       canalRef.current = null
+      avisos?.parar()
       supabase.removeChannel(canal)
       setRemotos({})
     }
-  }, [mapaId, fetchAll])
+  }, [mapaId, mesaId, idCanal, fetchAll])
 
-  const enviar = (event, payload) => canalRef.current?.send({ type: 'broadcast', event, payload })
+  const enviar = (event, payload) => canalRef.current?.enviar(event, { mapa: mapaId, ...payload })
+  const oculto = id => !!tokens.find(t => t.id === id)?.oculto
+  // posição de token escondido ou de cena em preparo não sai do meu navegador
+  const anunciar = (event, id, x, y) => { if (ativa && !oculto(id)) enviar(event, { id, x, y }) }
 
-  /** Posição durante o arraste — só broadcast, limitado a ~15/s. */
+  /** Posição durante o arraste — só broadcast, limitado a ~7/s. */
   function arrastar(id, x, y) {
     const agora = Date.now()
     if (agora - ultimoEnvioRef.current < INTERVALO_ARRASTE_MS) return
     ultimoEnvioRef.current = agora
-    enviar('arraste', { id, x, y })
+    anunciar('token_arraste', id, x, y)
   }
 
   /** Grava a posição final. Sem permissão (RLS → 0 linhas) volta ao lugar. */
@@ -98,11 +122,11 @@ export function useTokensMapa(mapaId, mesaId) {
     if (error || !data?.length) {
       if (anterior) {
         setTokens(prev => prev.map(t => (t.id === id ? { ...t, x: anterior.x, y: anterior.y } : t)))
-        enviar('soltou', { id, x: anterior.x, y: anterior.y })
+        anunciar('token_soltou', id, anterior.x, anterior.y)
       }
       return false
     }
-    enviar('soltou', { id, x, y })
+    anunciar('token_soltou', id, x, y)
     return true
   }
 
@@ -121,7 +145,7 @@ export function useTokensMapa(mapaId, mesaId) {
     setTokens(prev => prev.map(t => (t.id === id ? { ...t, ...patch } : t)))
     const { error } = await supabase.from('tokens_mapa').update(patch).eq('id', id)
     if (error) { await fetchAll(); throw error }
-    if ('oculto' in patch) enviar('recarregar', {})
+    if ('oculto' in patch) enviar('tokens_recarregar', {})
   }
 
   async function remover(id) {
@@ -141,9 +165,7 @@ export function useTokensMapa(mapaId, mesaId) {
   async function enviarImagem(arquivo) {
     const comprimida = await redimensionarImagem(arquivo, 512, true)
     const path = `${session.user.id}/tokens/${mesaId}/${Date.now()}.${extensaoDe(comprimida)}`
-    const { error } = await supabase.storage.from('fichas-imagens').upload(path, comprimida, { contentType: comprimida.type })
-    if (error) throw error
-    return supabase.storage.from('fichas-imagens').getPublicUrl(path).data.publicUrl
+    return enviarArquivo('fichas-imagens', path, comprimida)
   }
 
   return { tokens, remotos, arrastar, mover, adicionar, atualizar, remover, enviarImagem }

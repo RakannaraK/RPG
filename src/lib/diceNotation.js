@@ -2,6 +2,11 @@ import { rolarDados } from './dice.js'
 import { avaliarFormula } from './formulaEngine.js'
 import { t } from '../i18n'
 
+// SEG-14 — mesmos tetos de `rolar_notacao` no banco
+const MAX_POR_GRUPO = 200
+const MAX_DADOS = 500
+const MAX_LADOS = 10000
+
 // Valida a notação completa: um token inicial + zero ou mais tokens com sinal
 // Token: grupo de dados (ex: 2d6kh3) ou número plano (ex: 3)
 const NOTATION_RE =
@@ -106,8 +111,8 @@ export function resolverNotacaoFormula(notacao, contexto = {}) {
  * Case-insensitive. Retorna true/false.
  */
 export function validarNotacao(notacao) {
-  if (!notacao || typeof notacao !== 'string') return false
-  return NOTATION_RE.test(notacao.trim())
+  // quem valida aqui rola em seguida: o que o parser recusa (dados demais, kh impossível) também não vale
+  try { parseNotacao(notacao); return true } catch { return false }
 }
 
 /**
@@ -117,7 +122,7 @@ export function validarNotacao(notacao) {
  * Lança Error se a notação for inválida.
  */
 export function parseNotacao(notacao) {
-  if (!validarNotacao(notacao)) {
+  if (typeof notacao !== 'string' || !NOTATION_RE.test(notacao.trim())) {
     throw new Error(t('Notação inválida: "{notacao}"', { notacao }))
   }
 
@@ -140,8 +145,8 @@ export function parseNotacao(notacao) {
       const keepTipo = m[3] || null
       const keepN = m[4] ? parseInt(m[4]) : null
 
-      if (qtd < 1) throw new Error(t('Quantidade de dados inválida: {qtd}', { qtd }))
-      if (lados < 2) throw new Error(t('Número de lados inválido: {lados}', { lados }))
+      if (qtd < 1 || qtd > MAX_POR_GRUPO) throw new Error(t('Quantidade de dados inválida: {qtd}', { qtd }))
+      if (lados < 2 || lados > MAX_LADOS) throw new Error(t('Número de lados inválido: {lados}', { lados }))
       if (keepN !== null) {
         if (keepN <= 0 || keepN > qtd)
           throw new Error(t('kh/kl inválido: não é possível manter {keepN} de {qtd} dados', { keepN, qtd }))
@@ -156,6 +161,10 @@ export function parseNotacao(notacao) {
       // Modificador plano
       modificador += sign * parseInt(token)
     }
+  }
+
+  if (grupos.reduce((s, g) => s + g.qtd, 0) > MAX_DADOS) {
+    throw new Error(t('Dados demais numa rolagem só (máximo 500).'))
   }
 
   if (grupos.length === 0) {

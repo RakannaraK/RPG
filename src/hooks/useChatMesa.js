@@ -30,13 +30,15 @@ export function useChatMesa(mesaId, meuId) {
       .from('mensagens_mesa').select('*').eq('mesa_id', mesaId)
       .order('created_at', { ascending: false }).limit(LIMITE_MENSAGENS)
     setIndisponivel(tabelaAusente(error))
-    setMensagens(error ? [] : (data || []).reverse())
+    // erro passageiro (recarga ao reconectar) não esvazia o chat que já está na tela
+    setMensagens(prev => (error ? prev.filter(m => m.mesa_id === mesaId && !tabelaAusente(error)) : (data || []).reverse()))
   }, [mesaId])
 
   useEffect(() => { carregar() }, [carregar])
 
   useEffect(() => {
     if (!mesaId) return
+    let jaConectou = false
     const canal = supabase
       .channel(`chat-${mesaId}-${idCanal}`)
       // O RLS filtra: sussurro só chega para autor e destinatários
@@ -46,9 +48,13 @@ export function useChatMesa(mesaId, meuId) {
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'mensagens_mesa' }, p => {
         setMensagens(prev => prev.filter(m => m.id !== p.old?.id))
       })
-      .subscribe()
+      .subscribe(status => {
+        if (status !== 'SUBSCRIBED') return
+        if (jaConectou) carregar() // RT-05: o Realtime não reenvia o que passou
+        jaConectou = true
+      })
     return () => { supabase.removeChannel(canal) }
-  }, [mesaId, idCanal])
+  }, [mesaId, idCanal, carregar])
 
   async function enviar(texto, para = null) {
     const { data, error } = await supabase

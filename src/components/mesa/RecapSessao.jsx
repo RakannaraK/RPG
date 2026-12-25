@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { resumirSessao } from '../../lib/recapEngine'
+import { normalizarRolagens } from '../../lib/rolagemSegura'
 import { t, locale } from '../../i18n'
 
 const JANELAS = [
@@ -44,7 +45,7 @@ export default function RecapSessao({ mesaId }) {
     q.order('created_at', { ascending: false }).limit(500).then(({ data, error }) => {
       if (!ativo) return
       if (error) setErro(error.message)
-      else setRolagens(data || [])
+      else setRolagens(normalizarRolagens(data))
       setLoading(false)
     })
     return () => { ativo = false }

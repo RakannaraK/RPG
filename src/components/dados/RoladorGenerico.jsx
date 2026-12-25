@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useRolagem } from '../../hooks/useRolagem'
-import { useSistema } from '../../hooks/useSistema'
+import { useSistemaBase } from '../../hooks/useSistema'
 import { validarNotacao } from '../../lib/diceNotation'
 import { descreverResultado } from '../../lib/resolutionEngine'
 import { tocarSomDado, estimarNumDados } from '../../lib/diceSounds'
@@ -112,7 +112,7 @@ const ROTULOS_VALOR = { sucessos: t('Parada (nº de dados)'), roll_under: t('Alv
  */
 export default function RoladorGenerico({ mesaId, fichaId = null }) {
   const { registrarRolagem, registrarResolvida, rolando: salvando, erro: erroHook } = useRolagem()
-  const { sistema } = useSistema(mesaId)
+  const { sistema } = useSistemaBase(mesaId)
   const { preferencias } = usePreferencias()
   const resolucao = sistema?.config_layout?.resolucao || null
   const modo = resolucao?.modo || 'soma'

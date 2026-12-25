@@ -9,7 +9,7 @@ export default function BarraVfx({ efeitos = [], escolhido, onEscolher }) {
       className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-1.5rem)]"
       onPointerDown={e => e.stopPropagation()}
     >
-      <div className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-bg/95 backdrop-blur shadow-xl px-2 py-2">
+      <div className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-bg/95 shadow-xl px-2 py-2">
         {/* duas linhas e um pedaço da terceira: com várias extensões a barra não cobre o mapa */}
         <div className="flex flex-wrap items-center justify-center gap-1.5 max-h-[5.25rem] overflow-y-auto">
           {efeitos.map(e => (

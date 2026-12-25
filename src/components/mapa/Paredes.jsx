@@ -1,5 +1,5 @@
 import { memo, useId, useMemo, useRef, useState } from 'react'
-import { MAX_SEGMENTOS, caminhoSvg, encaixarPonta, normalizarParedes, poligonoVisivel, segmentoMaisProximo } from '../../lib/visao'
+import { MAX_SEGMENTOS, caminhoVisivel, encaixarPonta, normalizarParedes, segmentoMaisProximo } from '../../lib/visao'
 import { useConfirmar } from '../ui/Confirmar'
 import CapturaMapa from './CapturaMapa'
 import { t } from '../../i18n'
@@ -12,7 +12,7 @@ export const CamadaVisao = memo(function CamadaVisao({ chave, blocos, largura, a
   const caminhos = useMemo(
     () => chave.split('|').map(s => {
       const [x, y] = s.split(',').map(Number)
-      return caminhoSvg(poligonoVisivel({ x, y }, blocos, { largura, altura }))
+      return caminhoVisivel(x, y, blocos, { largura, altura })
     }),
     [chave, blocos, largura, altura],
   )
@@ -107,7 +107,7 @@ export function BarraParedes({ paredes, modo, onModo, selecionada, onAlternarVis
   }
   return (
     <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-1.5rem)]" onPointerDown={e => e.stopPropagation()}>
-      <div className="flex flex-col items-center gap-1 rounded-xl border border-border bg-bg/95 backdrop-blur shadow-xl px-2 py-2">
+      <div className="flex flex-col items-center gap-1 rounded-xl border border-border bg-bg/95 shadow-xl px-2 py-2">
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           <button onClick={onAlternarVisao} aria-pressed={p.ativa} className={`${BTN} ${p.ativa ? 'bg-ok/15 text-ok' : 'bg-hover text-ink-dim'}`} title={t('Cada jogador só vê o que os próprios tokens enxergam')}>
             {p.ativa ? t('Linha de visão ligada') : t('Linha de visão desligada')}

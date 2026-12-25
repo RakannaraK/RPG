@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { usePreferencias } from '../../context/PreferenciasContext'
 import { tocarSomDado } from '../../lib/diceSounds'
 import { enfileirarLancamento, lancamentoDeRolagem } from '../../lib/bandejaDados'
+import { normalizarRolagem } from '../../lib/rolagemSegura'
 import BandejaDados, { bandejaSuportada } from './BandejaDados'
 
 /**
@@ -32,7 +33,9 @@ export default function OuvinteDadosMesa() {
     if (!mesaId || !meuId || !bandejaSuportada) return
     const canal = supabase
       .channel(`bandeja-${mesaId}-${idCanal}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rolagens', filter: `mesa_id=eq.${mesaId}` }, ({ new: r }) => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rolagens', filter: `mesa_id=eq.${mesaId}` }, ({ new: linha }) => {
+        const r = normalizarRolagem(linha)
+        if (!r) return
         const p = preferenciasRef.current
         const lancamento = lancamentoDeRolagem(r, { meuId, preferencia: p.dados_mesa })
         if (!lancamento) return

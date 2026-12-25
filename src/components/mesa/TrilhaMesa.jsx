@@ -177,7 +177,7 @@ export default function TrilhaMesa({ mesaId, isGestor, reservarEspaco = true }) 
 
   const titulo = videoId ? (estado.titulo || t('Música do YouTube')) : t('Trilha e efeitos')
   const tocando = !!videoId && !!estado?.tocando
-  const caixa = 'trilha-caixa fixed bottom-4 left-4 z-menu max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-raised/95 backdrop-blur-md shadow-nivel-3'
+  const caixa = 'trilha-caixa fixed bottom-4 left-4 z-menu max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-raised/95 shadow-nivel-3'
   const ROTULO = 'text-ink-dim text-xs font-semibold uppercase tracking-wider'
 
   function dispararEfeito(id) {

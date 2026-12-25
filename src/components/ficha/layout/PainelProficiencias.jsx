@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useUpdateFicha } from '../../../hooks/useFicha'
+import { useCampoDaFicha } from '../../../hooks/useCampoDaFicha'
 import { t } from '../../../i18n'
 
 export default function PainelProficiencias({ ficha, isDono, onRefetch }) {
-  const [valor, setValor] = useState(ficha.proficiencias || '')
+  const [valor, setValor] = useCampoDaFicha(ficha.proficiencias || '')
   const [salvo, setSalvo] = useState(false)
   const [erro, setErro] = useState('')
   const { updateFicha } = useUpdateFicha()

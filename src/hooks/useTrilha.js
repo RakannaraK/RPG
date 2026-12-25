@@ -33,18 +33,25 @@ export function useTrilha(mesaId, onEfeito) {
   useEffect(() => {
     if (!mesaId) return
     let vivo = true
-    supabase.from('som_mesa').select('*').eq('mesa_id', mesaId).maybeSingle().then(({ data, error }) => {
+    const buscar = () => supabase.from('som_mesa').select('*').eq('mesa_id', mesaId).maybeSingle()
+    buscar().then(({ data, error }) => {
       if (!vivo) return
       if (error) { setIndisponivel(true); return }
       // o que já estava lá ao abrir a página não toca efeito (efeitoParaTocar vê que é velho)
       estadoRef.current = data
       setEstado(data)
     })
+    let jaConectou = false
     const canal = supabase
       .channel(`trilha-${mesaId}-${idCanal}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'som_mesa', filter: `mesa_id=eq.${mesaId}` },
         ({ new: novo }) => { if (novo?.mesa_id) aplicar(novo) })
-      .subscribe()
+      .subscribe(status => {
+        if (status !== 'SUBSCRIBED') return
+        // RT-05: efeito antigo não toca de novo (efeitoParaTocar confere a idade)
+        if (jaConectou) buscar().then(({ data }) => { if (vivo && data) aplicar(data) })
+        jaConectou = true
+      })
     return () => { vivo = false; supabase.removeChannel(canal) }
   }, [mesaId, idCanal, aplicar])
 

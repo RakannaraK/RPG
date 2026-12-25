@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { useMatch } from 'react-router-dom'
 import { usePreferencias } from '../../context/PreferenciasContext'
-import { particulasLigadas, TEMAS } from '../../lib/personalizacao'
+import { dprDaTela, maquinaFraca, particulasLigadas, TEMAS } from '../../lib/personalizacao'
 import { brilho, misturar, mover, nascer, quantasParticulas } from '../../lib/ambiente'
 
 const FPS = 30
@@ -41,8 +42,11 @@ function desenharRuna(ctx, p, cor, a) {
  * Nunca recebe clique (pointer-events: none) e não vai para o papel.
  */
 export default function EfeitosAmbiente() {
-  const { preferencias, reduzido } = usePreferencias()
-  const ligado = particulasLigadas(preferencias.efeitos, reduzido)
+  const { efeitos, reduzido } = usePreferencias()
+  // F72 — no mapa e no overlay o fundo fica coberto/escondido: nem roda o laço
+  const noMapa = useMatch('/mesa/:id/mapa')
+  const noOverlay = useMatch('/overlay/:token')
+  const ligado = !noMapa && !noOverlay && particulasLigadas(efeitos, reduzido)
   const canvasRef = useRef(null)
 
   useEffect(() => {
@@ -51,7 +55,7 @@ export default function EfeitosAmbiente() {
     const ctx = canvas?.getContext('2d')
     if (!ctx) return
 
-    const fraco = (navigator.hardwareConcurrency || 8) <= 4
+    const fraco = maquinaFraca()
     let w = 0, h = 0, dpr = 1
     let tipo = tipoDoTema()
     let cores = lerCores(), coresDe = cores, coresPara = cores, trocaEm = 0
@@ -59,7 +63,7 @@ export default function EfeitosAmbiente() {
     let quadro = 0, ultimo = 0, lento = 0, desligadoPorPeso = false
 
     function medir() {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      dpr = dprDaTela(1.5)
       w = window.innerWidth; h = window.innerHeight
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -76,8 +80,8 @@ export default function EfeitosAmbiente() {
       ultimo = agora
       const dt = Math.min(dtMs / 1000, 0.1)
 
-      // máquina sofrendo (quadros acima de 60 ms por ~3 s): corta pela metade e depois desliga
-      lento = dtMs > 60 ? lento + 1 : Math.max(0, lento - 1)
+      // máquina sofrendo (quadros acima de 45 ms por ~3 s): corta pela metade e depois desliga
+      lento = dtMs > 45 ? lento + 1 : Math.max(0, lento - 1)
       if (lento > 90) {
         if (particulas.length > 8) { particulas.length = Math.floor(particulas.length / 2); lento = 0 }
         else { desligadoPorPeso = true; cancelAnimationFrame(quadro); ctx.clearRect(0, 0, w, h); return }

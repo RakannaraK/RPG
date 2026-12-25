@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useFicha, useUpdateFicha } from '../hooks/useFicha'
+import { useAoVoltar } from '../hooks/useAoVoltar'
 import { useSistema } from '../hooks/useSistema'
 import { useRolagem } from '../hooks/useRolagem'
 import { supabase } from '../lib/supabase'
@@ -94,6 +95,8 @@ export default function FichaPage() {
   const navigate = useNavigate()
 
   const { ficha, valoresAtributos, loading, error, refetch } = useFicha(fichaId)
+  // dano levado no mapa com esta aba escondida: sem reler, salvar a vida apagaria o dano
+  useAoVoltar(() => { if (ficha) refetch(true) })
   const { sistema, pericias: periciasDoSistema, racas, classes, habilidades } = useSistema(mesaId)
   const { updateValorAtributo, updateFicha } = useUpdateFicha()
   const { registrarRolagem, registrarResolvida, registrarEvento } = useRolagem()
@@ -240,7 +243,7 @@ export default function FichaPage() {
 
   async function handleSaveValor(atributoId, valor, dadosRolados) {
     await updateValorAtributo(fichaId, atributoId, valor, dadosRolados)
-    refetch()
+    await refetch() // o botão só libera com o valor novo na tela
   }
 
   async function handleRacaChange(id) {
@@ -300,7 +303,7 @@ export default function FichaPage() {
       p_delta: delta,
     })
     if (err) throw new Error(err.message)
-    refetch()
+    await refetch() // o botão só libera com o valor novo na tela
   }
 
   // 19.3 — subir de nível: manual, confirmado, e o jogador escolhe a classe.
@@ -329,7 +332,7 @@ export default function FichaPage() {
     await gerarRecompensas(null, 0, total)
     await anunciarNivel(total, null)
     await creditarPontosNivel(total) // 22.2
-    refetch()
+    await refetch()
     return total
   }
 
@@ -380,7 +383,9 @@ export default function FichaPage() {
     return classesFicha.length ? nivelTotalDe(classesFicha) : (ficha?.nivel ?? 1)
   }
 
-  if (loading) {
+  // BD-06 — recarga depois de salvar não desmonta a ficha: "carregando" só enquanto
+  // a ficha em memória não é a da URL (primeira carga ou troca de ficha)
+  if (ficha?.id !== fichaId.toLowerCase() && (loading || !error)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center space-y-3">
@@ -677,8 +682,10 @@ export default function FichaPage() {
     const valorStr = (mod.valor ?? '').toString().trim()
     let total
     let dados = []
-    if (valorStr && /\dd\d/i.test(valorStr) && validarNotacao(valorStr)) {
-      const r = rolarNotacao(valorStr)
+    if (valorStr && /\dd\d/i.test(valorStr)) {
+      let r
+      try { r = rolarNotacao(valorStr) } // SEG-14: dados demais recusa aqui
+      catch (e) { toast.erro(e.message); return }
       total = r.total
       dados = r.dados
     } else {
@@ -856,7 +863,7 @@ export default function FichaPage() {
       rotulo: t('{nome} subiu {alvo} para {valor} — {custo} XP', { nome: ficha.nome_personagem, alvo: alvo.nome, valor: novoValor, custo }),
       notacao: '', total: custo, dados: [],
     })
-    refetch()
+    await refetch() // o botão só libera com o valor novo na tela
   }
 
   // 24.2 — eventos de trilha (encheu do maior / transbordo) anunciados no feed
@@ -916,7 +923,7 @@ export default function FichaPage() {
       await updateValorAtributo(fichaId, attrId, base + d, va?.dados_rolados)
     }
     await registrarPontos({ delta: -custo, tipo: 'gasto', detalhe: { distribuicao: dist } })
-    refetch()
+    await refetch() // o botão só libera com o valor novo na tela
   }
 
   // 22.2 — ajuste do mestre (com motivo, registrado no log)
@@ -1263,7 +1270,7 @@ export default function FichaPage() {
           moedas={config.moedas}
           carteira={ficha.carteira || {}}
           isDono={isDono}
-          onSalvar={async nova => { await updateFicha(fichaId, { carteira: nova }); refetch() }}
+          onSalvar={async nova => { await updateFicha(fichaId, { carteira: nova }); await refetch() }}
         />
 
         {/* Projetos de downtime — o que o personagem toca entre as sessões.

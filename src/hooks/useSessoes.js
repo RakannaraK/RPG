@@ -22,9 +22,9 @@ export function useSessoes(mesaId) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  const fetchAtiva = useCallback(async () => {
+  const fetchAtiva = useCallback(async ({ silencioso } = {}) => {
     if (!mesaId) return
-    setLoading(true)
+    if (!silencioso) setLoading(true)
     setError(null)
     try {
       const { data, error: err } = await supabase
@@ -37,6 +37,7 @@ export function useSessoes(mesaId) {
       if (err) throw err
       setSessaoAtiva(data?.[0] || null)
     } catch (err) {
+      if (silencioso) return // falha ao reconectar: fica o que já estava
       setError(err.message || t('Erro ao carregar sessão.'))
       setSessaoAtiva(null)
     } finally {
@@ -49,6 +50,7 @@ export function useSessoes(mesaId) {
   // Realtime — reflete abrir/encerrar sessão para todos na mesa
   useEffect(() => {
     if (!mesaId) return
+    let jaConectou = false
     const channel = supabase
       .channel(`sessoes-mesa-${mesaId}-${idCanal}`)
       .on(
@@ -56,7 +58,11 @@ export function useSessoes(mesaId) {
         { event: '*', schema: 'public', table: 'sessoes', filter: `mesa_id=eq.${mesaId}` },
         () => fetchAtiva()
       )
-      .subscribe()
+      .subscribe(status => {
+        if (status !== 'SUBSCRIBED') return
+        if (jaConectou) fetchAtiva({ silencioso: true }) // RT-05
+        jaConectou = true
+      })
     return () => { supabase.removeChannel(channel) }
   }, [mesaId, fetchAtiva])
 

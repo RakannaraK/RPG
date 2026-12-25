@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from './AuthContext'
-import { atributosDeAparencia, reduzMovimento } from '../lib/personalizacao'
+import { atributosDeAparencia, criarGravacaoAdiada, reduzMovimento, resolverEfeitos } from '../lib/personalizacao'
 import { definirSomDoDado } from '../lib/diceSounds'
 import { prefersReducedMotion } from '../theme/motion'
 
@@ -17,7 +17,7 @@ const PADRAO = {
   // F37 — som de dado enviado pelo usuário (no lugar do sintetizado)
   som_dado_url: null,
   // F52 — movimento, ambientação e acessibilidade
-  animacoes: 'completas', efeitos: 'completos', tamanho_texto: 'normal', alto_contraste: false,
+  animacoes: 'completas', efeitos: 'auto', tamanho_texto: 'normal', alto_contraste: false,
 }
 
 // F52 — a aparência fica guardada também no navegador: quem usa carmim não vê
@@ -28,11 +28,22 @@ function aparenciaGuardada() {
   try { return JSON.parse(localStorage.getItem(CHAVE_APARENCIA)) || {} } catch { return {} }
 }
 
+// F72 — o controle de volume chama a cada passo: a tela muda na hora e o banco
+// recebe só o último valor. ponytail: fechar a aba dentro dos 400 ms pode perder
+// a última mudança (o envio ao esconder a página não é garantido).
+const gravacao = criarGravacaoAdiada(async (uid, preferencias) => {
+  const { error } = await supabase.from('profiles').update({ preferencias }).eq('id', uid)
+  if (error) console.error('Erro ao salvar preferências:', error.message)
+})
+
+// 'completos' era o padrão antigo e foi gravado sem ninguém escolher: vale como automático
+const comPadrao = salvas => ({ ...PADRAO, ...salvas, ...(salvas?.efeitos === 'completos' && { efeitos: 'auto' }) })
+
 const PreferenciasContext = createContext(null)
 
 export function PreferenciasProvider({ children }) {
   const { session } = useAuth()
-  const [preferencias, setPreferencias] = useState(() => ({ ...PADRAO, ...aparenciaGuardada() }))
+  const [preferencias, setPreferencias] = useState(() => comPadrao(aparenciaGuardada()))
   const [loading, setLoading] = useState(true)
   const [sistemaReduz, setSistemaReduz] = useState(prefersReducedMotion)
 
@@ -75,6 +86,18 @@ export function PreferenciasProvider({ children }) {
     } catch { /* sem armazenamento: só não lembra entre visitas */ }
   }, [preferencias])
 
+  // F72 — grava o que estiver pendente ao esconder a página ou trocar de conta
+  useEffect(() => {
+    const esconder = () => { if (document.hidden) gravacao.agora() }
+    document.addEventListener('visibilitychange', esconder)
+    window.addEventListener('pagehide', gravacao.agora)
+    return () => {
+      document.removeEventListener('visibilitychange', esconder)
+      window.removeEventListener('pagehide', gravacao.agora)
+      gravacao.agora()
+    }
+  }, [session?.user?.id])
+
   // F37 — avisa o módulo de som qual arquivo usar no lugar do sintetizado
   useEffect(() => { definirSomDoDado(preferencias.som_dado_url) }, [preferencias.som_dado_url])
 
@@ -83,7 +106,7 @@ export function PreferenciasProvider({ children }) {
     const uid = session?.user?.id
     if (!uid) {
       // sem conta (ou o login ainda chegando): fica a aparência deste navegador
-      setPreferencias({ ...PADRAO, ...aparenciaGuardada() })
+      setPreferencias(comPadrao(aparenciaGuardada()))
       setLoading(false)
       return
     }
@@ -97,27 +120,27 @@ export function PreferenciasProvider({ children }) {
       .then(({ data, error }) => {
         if (cancelado) return
         if (error) console.error('Erro ao carregar preferências:', error.message)
-        setPreferencias({ ...PADRAO, ...(data?.preferencias || {}) })
+        setPreferencias(comPadrao(data?.preferencias))
         setLoading(false)
       })
     return () => { cancelado = true }
   }, [session?.user?.id])
 
   // Atualiza local (otimista) e persiste no banco
-  const salvarPreferencias = useCallback(async (patch) => {
+  const salvarPreferencias = useCallback((patch) => {
     const next = { ...prefsRef.current, ...patch }
+    prefsRef.current = next // duas mudanças seguidas não se sobrescrevem
     setPreferencias(next)
     const uid = session?.user?.id
-    if (!uid) return
-    const { error } = await supabase
-      .from('profiles')
-      .update({ preferencias: next })
-      .eq('id', uid)
-    if (error) console.error('Erro ao salvar preferências:', error.message)
+    if (!uid) return Promise.resolve()
+    return gravacao.agendar(uid, next)
   }, [session?.user?.id])
 
+  // F72 — 'auto' já resolvido: é este que o resto do site lê
+  const efeitos = resolverEfeitos(preferencias.efeitos)
+
   return (
-    <PreferenciasContext.Provider value={{ preferencias, salvarPreferencias, loading, reduzido }}>
+    <PreferenciasContext.Provider value={{ preferencias, efeitos, salvarPreferencias, loading, reduzido }}>
       {children}
     </PreferenciasContext.Provider>
   )

@@ -12,6 +12,7 @@ import {
 } from '../lib/comunidade'
 import { quandoFoi } from '../lib/notificacoes'
 import { redimensionarImagem, extensaoDe } from '../lib/imageUtils'
+import { enviarArquivo } from '../lib/enviarArquivo'
 import { gravarImportacao, prepararImportacao } from '../lib/fichaBanco'
 import { importarSistemaNaMesa } from '../lib/importarSistema'
 import { validarPacote } from '../lib/extensoes'
@@ -151,9 +152,7 @@ function Publicar({ onPublicar, onFechar, meuId, inicial }) {
     try {
       const reduzida = await redimensionarImagem(file, 1600)
       const caminho = `${meuId}/comunidade/${crypto.randomUUID()}.${extensaoDe(reduzida)}`
-      const { error } = await supabase.storage.from('fichas-imagens').upload(caminho, reduzida, { contentType: reduzida.type })
-      if (error) throw new Error(error.message)
-      setImagem(supabase.storage.from('fichas-imagens').getPublicUrl(caminho).data.publicUrl)
+      setImagem(await enviarArquivo('fichas-imagens', caminho, reduzida))
       if (!titulo) setTitulo(file.name.replace(/\.[a-z0-9]+$/i, ''))
     } catch (err) { setErro(err.message || t('Não foi possível enviar a imagem.')) }
     finally { setEnviandoImagem(false) }
@@ -376,7 +375,7 @@ export default function ComunidadePage() {
   const { confirmar, perguntar } = useConfirmar()
   const logado = !!session
   const participa = logado && !souConvidado(session) // F47: convidado só olha
-  const { publicacoes, minhasCurtidas, meuId, indisponivel, carregando, publicar, curtir, denunciar, apagar } = useComunidade()
+  const { publicacoes, minhasCurtidas, meuId, indisponivel, carregando, publicar, curtir, denunciar, apagar, buscarConteudo } = useComunidade()
   const { mesas } = useMesas()
   const [vitrinePublica, setVitrinePublica] = useState(null)
   const [tipo, setTipo] = useState(null)
@@ -428,19 +427,20 @@ export default function ComunidadePage() {
 
   /** Traz a publicação para uma mesa: ficha/criatura pela F30, sistema pela RPC. */
   async function levarPara(p, mesa) {
+    const conteudo = await buscarConteudo(p.id) // a vitrine não traz o conteúdo
     if (p.tipo === 'sistema') {
-      await importarSistemaNaMesa(mesa.id, p.conteudo)
+      await importarSistemaNaMesa(mesa.id, conteudo)
       setLevando(null)
       toast.ok(t('Sistema importado em {nome}', { nome: mesa.nome }))
       return
     }
     if (p.tipo === 'extensao') {
-      await instalarNaMesa(mesa.id, p.conteudo)
+      await instalarNaMesa(mesa.id, conteudo)
       setLevando(null)
       toast.ok(t('Extensão instalada em {nome}', { nome: mesa.nome }))
       return
     }
-    const plano = await prepararImportacao(p.conteudo, mesa.id)
+    const plano = await prepararImportacao(conteudo, mesa.id)
     const extras = p.tipo === 'criatura' ? { tipo_ficha: 'criatura', privada: true } : {}
     const novoId = await gravarImportacao(plano, { mesaId: mesa.id, donoId: meuId, extras })
     setLevando(null)

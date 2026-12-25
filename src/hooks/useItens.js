@@ -1,8 +1,12 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useId } from 'react'
 import { supabase } from '../lib/supabase'
 import { t } from '../i18n'
 
+// Inventário, aba Ações e a ficha montam este hook ao mesmo tempo: quem grava avisa os outros.
+const EVENTO = 'dp-itens-mudou'
+
 export function useItens(fichaId) {
+  const eu = useId()
   const [itens, setItens] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -27,6 +31,16 @@ export function useItens(fichaId) {
   }, [fichaId])
 
   useEffect(() => { fetchItens() }, [fetchItens])
+  useEffect(() => {
+    const mudou = e => { if (e.detail.fichaId === fichaId && e.detail.de !== eu) fetchItens() }
+    window.addEventListener(EVENTO, mudou)
+    return () => window.removeEventListener(EVENTO, mudou)
+  }, [fichaId, eu, fetchItens])
+
+  const recarregarTodos = () => {
+    window.dispatchEvent(new CustomEvent(EVENTO, { detail: { fichaId, de: eu } }))
+    return fetchItens()
+  }
 
   async function createItem(data) {
     const { data: item, error: err } = await supabase
@@ -35,7 +49,7 @@ export function useItens(fichaId) {
       .select()
       .single()
     if (err) throw err
-    await fetchItens()
+    await recarregarTodos()
     return item
   }
 
@@ -45,7 +59,7 @@ export function useItens(fichaId) {
       .update(data)
       .eq('id', itemId)
     if (err) throw err
-    await fetchItens()
+    await recarregarTodos()
   }
 
   async function deleteItem(itemId) {
@@ -54,8 +68,8 @@ export function useItens(fichaId) {
       .delete()
       .eq('id', itemId)
     if (err) throw err
-    await fetchItens()
+    await recarregarTodos()
   }
 
-  return { itens, loading, error, createItem, updateItem, deleteItem, refetch: fetchItens }
+  return { itens, loading, error, createItem, updateItem, deleteItem, refetch: recarregarTodos }
 }

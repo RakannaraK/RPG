@@ -174,7 +174,7 @@ export function MenuCamadas({ camadas, onCamadas, isGestor }) {
     </label>
   )
   return (
-    <div className="absolute right-2 top-12 z-30 w-56 rounded-xl border border-border bg-bg/95 backdrop-blur shadow-xl py-1.5">
+    <div className="absolute right-2 top-12 z-30 w-56 rounded-xl border border-border bg-bg/95 shadow-xl py-1.5">
       <p className="px-3 pb-1 text-ink-dim text-xs uppercase tracking-wider">{t('Camadas (só para você)')}</p>
       {item('grade', t('Grade'))}
       {item('desenhos', t('Desenhos'))}

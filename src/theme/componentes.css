@@ -180,7 +180,7 @@
 @keyframes toast-sobe { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 @media (min-width: 640px) { .avisos .toast { animation-name: toast-sobe; } }
 @keyframes toast-sai { to { opacity: 0; transform: translateX(18px); } }
-.toast { animation: toast-entra var(--dur-normal) var(--ease-padrao) backwards; backdrop-filter: blur(6px); }
+.toast { animation: toast-entra var(--dur-normal) var(--ease-padrao) backwards; }
 .toast-sai { animation: toast-sai var(--dur-normal) var(--ease-saida) forwards; }
 :root[data-movimento="reduzido"] .toast { animation-name: so-aparece; }
 :root[data-movimento="reduzido"] .toast-sai { animation-name: modal-fundo-sai; }
@@ -347,7 +347,7 @@
   border-radius: 2px;
   background: var(--accent-400);
   transform-origin: bottom;
-  animation: eq-barra 900ms ease-in-out infinite alternate;
+  animation: eq-barra 900ms steps(3) infinite alternate; /* toca por cima do mapa: em passos */
 }
 .equalizador i:nth-child(2) { animation-duration: 650ms; animation-delay: -200ms; }
 .equalizador i:nth-child(3) { animation-duration: 1100ms; animation-delay: -450ms; }

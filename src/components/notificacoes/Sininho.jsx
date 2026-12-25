@@ -84,7 +84,7 @@ export default function Sininho() {
             <div className="max-h-[min(28rem,70vh)] overflow-y-auto overscroll-contain">
               {grupos.map(g => (
                 <section key={g.rotulo}>
-                  <h3 className="sticky top-0 z-10 bg-raised/95 backdrop-blur px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-dim">{g.rotulo}</h3>
+                  <h3 className="sticky top-0 z-10 bg-raised/95 px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-dim">{g.rotulo}</h3>
                   <ul>
                     {g.itens.map(n => (
                       <li key={n.id} className="group relative">

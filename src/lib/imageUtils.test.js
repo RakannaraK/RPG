@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ehAnimada, extensaoDe } from './imageUtils'
+import { ehAnimada, extensaoDe, podeManterOriginal } from './imageUtils'
 
 const bytes = (...partes) => new Uint8Array(partes.flatMap(p => (typeof p === 'string' ? [...p].map(c => c.charCodeAt(0)) : p)))
 
@@ -24,5 +24,14 @@ describe('extensaoDe', () => {
     expect(extensaoDe({ type: 'image/png' })).toBe('png')
     expect(extensaoDe({ type: 'image/jpeg' })).toBe('jpg')
     expect(extensaoDe({ type: '' })).toBe('jpg')
+  })
+})
+
+describe('podeManterOriginal', () => {
+  it('só o leve que já cabe e sem compressão obrigatória', () => {
+    expect(podeManterOriginal({ size: 300 * 1024 }, true, false)).toBe(true)
+    expect(podeManterOriginal({ size: 300 * 1024 + 1 }, true, false)).toBe(false)
+    expect(podeManterOriginal({ size: 10 }, false, false)).toBe(false)
+    expect(podeManterOriginal({ size: 10 }, true, true)).toBe(false)
   })
 })

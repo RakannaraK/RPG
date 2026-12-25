@@ -33,19 +33,16 @@ export function useMesas() {
 
       if (error) throw error
 
-      // Busca contagem de membros para cada mesa
-      const mesasComInfo = await Promise.all(
-        (data || []).map(async ({ role, mesa }) => {
-          const { count } = await supabase
-            .from('membros_mesa')
-            .select('*', { count: 'exact', head: true })
-            .eq('mesa_id', mesa.id)
+      // Uma consulta só para os membros de todas as mesas (a RLS deixa ler os das minhas)
+      // ponytail: o PostgREST corta em 1000 linhas; se alguém somar mais membros que isso, contar no banco
+      const ids = (data || []).map(({ mesa }) => mesa.id)
+      const { data: membros } = ids.length
+        ? await supabase.from('membros_mesa').select('mesa_id').in('mesa_id', ids)
+        : { data: [] }
+      const total = {}
+      for (const m of membros || []) total[m.mesa_id] = (total[m.mesa_id] || 0) + 1
 
-          return { ...mesa, role, totalMembros: count || 0 }
-        })
-      )
-
-      setMesas(mesasComInfo)
+      setMesas((data || []).map(({ role, mesa }) => ({ ...mesa, role, totalMembros: total[mesa.id] || 0 })))
     } catch (err) {
       setError(err.message || t('Erro ao carregar mesas.'))
     } finally {

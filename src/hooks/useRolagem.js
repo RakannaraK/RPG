@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { usePerfil } from './usePerfil'
 import { rolarNotacao, validarNotacao } from '../lib/diceNotation'
 import { rolarDados } from '../lib/dice'
 import { resolverRolagem, paradaComVantagem, escolherRollUnder } from '../lib/resolutionEngine'
@@ -31,22 +32,9 @@ export function useRolagem() {
   // F27 — skin de quem rola vai junto: a bandeja dos outros usa o dado dele
   const { preferencias } = usePreferencias()
   const skin = preferencias.dado_skin || 'padrao'
-  const [autorNome, setAutorNome] = useState('')
+  const autorNome = usePerfil()?.username || ''
   const [rolando, setRolando] = useState(false)
   const [erro, setErro] = useState('')
-
-  // Busca o username do perfil uma vez por sessão
-  useEffect(() => {
-    if (!session?.user?.id) return
-    supabase
-      .from('profiles')
-      .select('username')
-      .eq('id', session.user.id)
-      .single()
-      .then(({ data }) => {
-        if (data?.username) setAutorNome(data.username)
-      })
-  }, [session?.user?.id])
 
   /**
    * @param {Object} params

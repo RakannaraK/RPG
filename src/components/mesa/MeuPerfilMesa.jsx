@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { redimensionarImagem, extensaoDe } from '../../lib/imageUtils'
+import { enviarArquivo } from '../../lib/enviarArquivo'
+import { limparMembros } from '../../hooks/useMembrosMesa'
 import Botao from '../ui/Botao'
 import { t } from '../../i18n'
 
@@ -25,12 +27,7 @@ export default function MeuPerfilMesa({ mesaId, usuarioId, username, apelidoInic
     try {
       const resized = await redimensionarImagem(file)
       const path = `${usuarioId}/avatars/${Date.now()}.${extensaoDe(resized)}`
-      const { error: upErr } = await supabase.storage
-        .from('fichas-imagens')
-        .upload(path, resized, { contentType: resized.type })
-      if (upErr) throw upErr
-      const { data } = supabase.storage.from('fichas-imagens').getPublicUrl(path)
-      setAvatarUrl(data.publicUrl)
+      setAvatarUrl(await enviarArquivo('fichas-imagens', path, resized))
     } catch (err) {
       setErro(err.message || t('Erro ao enviar avatar.'))
     } finally {
@@ -48,6 +45,7 @@ export default function MeuPerfilMesa({ mesaId, usuarioId, username, apelidoInic
         p_avatar_url: avatarUrl,
       })
       if (err) throw err
+      limparMembros(mesaId)
       onSaved?.(apelido.trim() || null, avatarUrl || null)
       setSalvo(true)
       setTimeout(() => setSalvo(false), 2500)

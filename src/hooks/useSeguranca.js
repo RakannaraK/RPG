@@ -19,14 +19,16 @@ export function useSeguranca(mesaId) {
       supabase.from('limites_mesa').select('*').eq('mesa_id', mesaId),
       supabase.from('xcard_mesa').select('*').eq('mesa_id', mesaId).gte('created_at', desde),
     ])
-    if (l.error) { setIndisponivel(true); return }
+    if (l.error) return l.error
+    setIndisponivel(false)
     setLimites(l.data || [])
     setToques(x.data || [])
   }, [mesaId])
 
   useEffect(() => {
-    recarregar()
+    recarregar().then(erro => { if (erro) setIndisponivel(true) })
     if (!mesaId) return
+    let jaConectou = false
     const canal = supabase
       .channel(`seguranca-${mesaId}-${idCanal}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'limites_mesa', filter: `mesa_id=eq.${mesaId}` },
@@ -36,7 +38,11 @@ export function useSeguranca(mesaId) {
         ({ old: o }) => setLimites(ls => ls.filter(l => l.id !== o?.id)))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'xcard_mesa', filter: `mesa_id=eq.${mesaId}` },
         ({ new: n }) => setToques(ts => ts.some(t => t.id === n.id) ? ts : [...ts, n]))
-      .subscribe()
+      .subscribe(status => {
+        if (status !== 'SUBSCRIBED') return
+        if (jaConectou) recarregar() // RT-05: um X-Card tocado com a tela dormindo precisa aparecer
+        jaConectou = true
+      })
     return () => { supabase.removeChannel(canal) }
   }, [mesaId, idCanal, recarregar])
 

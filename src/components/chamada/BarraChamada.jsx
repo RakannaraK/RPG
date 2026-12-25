@@ -168,7 +168,7 @@ function ChamadaDaMesa({ mesaId }) {
         <ul className={`${lado} right-3`}>{resto.filter((_, i) => i % 2 === 1).map(p => quadro(p))}</ul>
         <div className="absolute bottom-16 left-1/2 -translate-x-1/2 pointer-events-auto flex flex-col items-center gap-1">
           {aviso}
-          <div className="flex items-center gap-1.5 rounded-full border border-border bg-raised/95 backdrop-blur-md shadow-nivel-3 px-2 py-1.5">{botoes}</div>
+          <div className="flex items-center gap-1.5 rounded-full border border-border bg-raised/95 shadow-nivel-3 px-2 py-1.5">{botoes}</div>
         </div>
         {grande}
       </section>
@@ -188,7 +188,7 @@ function ChamadaDaMesa({ mesaId }) {
   }
 
   return (
-    <section aria-label={t('Chamada da mesa')} className={`${caixa} w-72 rounded-2xl border border-border bg-raised/95 backdrop-blur-md shadow-nivel-3 p-2 space-y-2`}>
+    <section aria-label={t('Chamada da mesa')} className={`${caixa} w-72 rounded-2xl border border-border bg-raised/95 shadow-nivel-3 p-2 space-y-2`}>
       {audios}
       <p className="text-xs text-ink-dim px-1">{t('{n} na chamada', { n: ch.participantes.length })}</p>
       <div className="flex flex-wrap items-center gap-1.5">

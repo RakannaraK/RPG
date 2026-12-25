@@ -558,4 +558,9 @@ export default {
   'Última atualização: 11 de dezembro de 2026': 'Last updated: December 11, 2026',
   'Quantidade: {n}': 'Quantity: {n}',
   'Este personagem é de 5e. Use uma mesa com o modelo Fantasia 5e para importar.': 'This character is from 5e. Use a table with the Fantasia 5e template to import it.',
+  'Automático': 'Automatic',
+  'Completos em aparelhos bons, sutis em aparelhos fracos.': 'Complete on good devices, subtle on weaker ones.',
+  'Dados demais numa rolagem só (máximo 500).': 'Too many dice in a single roll (500 at most).',
+  'Seu espaço de arquivos está cheio (100 MB). Apague cenas do mapa ou imagens da galeria das fichas para enviar novas.': 'Your file space is full (100 MB). Delete map scenes or character gallery images to upload new ones.',
+  'Convidado não envia arquivos. Crie uma conta para enviar.': 'Guests cannot upload files. Create an account to upload.',
 };

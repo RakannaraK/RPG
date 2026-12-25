@@ -6,6 +6,7 @@ import { criarMaterialSkin } from '../../lib/materialDado'
 import { PROFUNDIDADE_BANDEJA, ajustarParedes, criarCorpoDado, criarGeometriaDado, criarMundo, estaParado } from '../../lib/fisicaDados'
 import { planejarLancamento } from '../../lib/bandejaDados'
 import { t } from '../../i18n'
+import { dprDaTela } from '../../lib/personalizacao'
 
 // Em segundos de FÍSICA (não de relógio): num aparelho lento a simulação anda
 // mais devagar e o valor não pode aparecer com o dado ainda no ar.
@@ -71,7 +72,7 @@ export default function BandejaDados3D({ lancamentos, onTerminou }) {
       // Tamanho real da camada (sem a barra de rolagem), igual para desenho e rótulos
       const w = (telaW = canvasRef.current.clientWidth || window.innerWidth)
       const h = (telaH = canvasRef.current.clientHeight || window.innerHeight)
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w < 768 ? 1.5 : 2))
+      renderer.setPixelRatio(dprDaTela(w < 768 ? 1.5 : 2))
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       // O LADO MENOR da tela mede N unidades (dado ≈ 1 unidade): no celular em pé

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { normalizarGrade } from '../../lib/mapaEngine'
+import { caminhoDaMini } from '../../hooks/useMapas'
 import { t } from '../../i18n'
 
 const INP = 'w-full bg-void border border-border rounded-lg px-2.5 py-1.5 text-sm text-ink focus:outline-none focus:border-accent-500'
@@ -112,7 +113,19 @@ function ItemCena({ mapa, aberta, onVer, onAtivar, onRemover }) {
     <li className={`rounded-xl border p-2 ${aberta ? 'border-accent-500 bg-raised' : 'border-border bg-void'}`}>
       <div className="flex items-center gap-2">
         <button onClick={onVer} className="shrink-0" title={t('Abrir na tela')}>
-          <img src={mapa.imagem_url} alt="" className="w-14 h-10 object-cover rounded-lg bg-bg" />
+          {/* cena antiga não tem miniatura: cai na original (uma vez só) */}
+          <img
+            src={caminhoDaMini(mapa.imagem_url)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={e => {
+              if (e.currentTarget.dataset.original) return
+              e.currentTarget.dataset.original = '1'
+              e.currentTarget.src = mapa.imagem_url
+            }}
+            className="w-14 h-10 object-cover rounded-lg bg-bg"
+          />
         </button>
         <button onClick={onVer} className="flex-1 min-w-0 text-left">
           <p className="text-ink text-sm font-medium truncate">{mapa.nome}</p>

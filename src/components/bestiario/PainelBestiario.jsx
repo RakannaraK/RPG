@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useFichas, useCreateFicha } from '../../hooks/useFicha'
-import { useSistema } from '../../hooks/useSistema'
+import { useSistemaBase } from '../../hooks/useSistema'
 import { podeEditarFicha } from '../../lib/permissoesFicha'
 import { duplicarFicha, exportarFichaDoBanco } from '../../lib/fichaBanco'
 import { nomeArquivoFicha } from '../../lib/fichaPortatil'
@@ -32,7 +32,7 @@ const ESPECIES = ['Fera', 'Humanoide', 'Morto-vivo', 'Aberração', 'Elemental',
 export default function PainelBestiario({ mesaId, meuId, isGestor, podeEscrever, onAbrir, acoesExtras = null }) {
   const { confirmar } = useConfirmar()
   const { fichas: criaturas, loading, refetch } = useFichas(mesaId, 'criatura')
-  const { sistema } = useSistema(mesaId)
+  const { sistema } = useSistemaBase(mesaId)
   const { createFicha } = useCreateFicha()
   const [busca, setBusca] = useState('')
   const [novo, setNovo] = useState(null) // { nome, especie, ameaca, vida }

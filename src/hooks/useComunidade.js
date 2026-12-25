@@ -6,6 +6,8 @@ import { t } from '../i18n'
 
 const tabelaAusente = e => e?.code === '42P01' || e?.code === 'PGRST205'
 const LIMITE = 100 // ponytail: a vitrine mostra as 100 mais recentes; paginar quando encher
+// Só o que o cartão usa: `conteudo` (até 1 MB cada) é buscado quando a pessoa leva
+const COLUNAS = 'id, autor_id, tipo, titulo, descricao, etiquetas, imagem_url, creditos, curtidas, oculta, created_at'
 
 /**
  * Fase 36 — vitrine da comunidade. Publicar manda o ARQUIVO PORTÁTIL (F30/B2),
@@ -22,7 +24,7 @@ export function useComunidade() {
   const carregar = useCallback(async () => {
     setCarregando(true)
     const [pubs, curtidas] = await Promise.all([
-      supabase.from('publicacoes').select('*, autor:autor_id (username)').order('created_at', { ascending: false }).limit(LIMITE),
+      supabase.from('publicacoes').select(`${COLUNAS}, autor:autor_id (username)`).order('created_at', { ascending: false }).limit(LIMITE),
       meuId ? supabase.from('curtidas_publicacao').select('publicacao_id').eq('usuario_id', meuId) : Promise.resolve({ data: [] }),
     ])
     setIndisponivel(tabelaAusente(pubs.error))
@@ -46,10 +48,16 @@ export function useComunidade() {
     const checagem = validarPublicacao(dados)
     if (!checagem.ok) throw new Error(checagem.erro)
     if (checagem.conteudo) dados.conteudo = checagem.conteudo
-    const { data, error } = await supabase.from('publicacoes').insert(dados).select('*').single()
+    const { data, error } = await supabase.from('publicacoes').insert(dados).select(COLUNAS).single()
     if (error) throw new Error(tabelaAusente(error) ? t('Comunidade ainda não ativada neste banco (sql/fase36_comunidade.sql).') : error.message)
     setPublicacoes(prev => [{ ...data, autor: t('você') }, ...prev])
     return data
+  }
+
+  async function buscarConteudo(publicacaoId) {
+    const { data, error } = await supabase.from('publicacoes').select('conteudo').eq('id', publicacaoId).single()
+    if (error) throw new Error(error.message)
+    return data.conteudo
   }
 
   async function curtir(publicacaoId) {
@@ -74,5 +82,5 @@ export function useComunidade() {
     setPublicacoes(prev => prev.filter(p => p.id !== publicacaoId))
   }
 
-  return { publicacoes, minhasCurtidas, meuId, indisponivel, carregando, publicar, curtir, denunciar, apagar, recarregar: carregar }
+  return { publicacoes, minhasCurtidas, meuId, indisponivel, carregando, publicar, curtir, denunciar, apagar, buscarConteudo, recarregar: carregar }
 }

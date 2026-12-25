@@ -11,13 +11,17 @@ import Dice3D from './Dice3D'
 import { bandejaSuportada } from './BandejaDados'
 import Ilustra from '../arte/Ilustra'
 import { naturalD20 } from '../../lib/natural'
+import { normalizarRolagem, normalizarRolagens } from '../../lib/rolagemSegura'
+import { useMembrosMesa } from '../../hooks/useMembrosMesa'
+import ErrorBoundary from '../ErrorBoundary'
 import { t, tn, locale } from '../../i18n'
 
 const COR_TXT = { verde: 'text-ok', ambar: 'text-dice-400', vermelho: 'text-harm', roxo: 'text-accent-300' }
 const COR_CARD = { verde: 'border-ok/50', ambar: 'border-dice-500/50', vermelho: 'border-harm/50', roxo: 'border-border' }
+const CARTAS_3D = 5 // PC-11: cada dado 3D é uma cena montada; só nas cartas mais novas
 
 // 23.3 — resultado nos MODOS de resolução (sucessos/roll_under/faixas)
-function ResultadoModo({ rolagem, animando, ehMeu, minhaSkin }) {
+function ResultadoModo({ rolagem, animando, ehMeu, com3D, minhaSkin }) {
   const { rotulo, notacao, resultado_estruturado, created_at } = rolagem
   const desc = descreverResultado(resultado_estruturado)
   const dados = rolagem.resultados?.dados || []
@@ -38,7 +42,7 @@ function ResultadoModo({ rolagem, animando, ehMeu, minhaSkin }) {
       {/* Dados: pontuados destacados (sucessos); especiais em cor distinta */}
       <div className="flex flex-wrap gap-1.5 items-center">
         {dados.map((d, i) => {
-          const base = ehMeu
+          const base = ehMeu && com3D
             ? <Dice3D lados={d.lados} resultado={d.valor} rolando={animando} descartado={d.descartado} skin={minhaSkin} />
             : (
               <span className={`px-2 h-8 min-w-8 flex items-center justify-center rounded-lg border text-sm font-bold ${
@@ -85,13 +89,13 @@ function tempoRelativo(ts) {
   return new Date(ts).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit' })
 }
 
-function RolagemCard({ rolagem, animando, ehMeu, minhaSkin, nomeExibicao }) {
+function RolagemCard({ rolagem, animando, ehMeu, com3D, minhaSkin, nomeExibicao }) {
   const { autor_nome, rotulo, notacao, resultados, total, created_at } = rolagem
   const nome = nomeExibicao || autor_nome
 
   // 23.3 — modos de resolução (sucessos/roll_under/faixas) têm seu próprio card
   if (rolagem.modo && rolagem.modo !== 'soma' && rolagem.resultado_estruturado) {
-    return <ResultadoModo rolagem={{ ...rolagem, _nome: nome }} animando={animando} ehMeu={ehMeu} minhaSkin={minhaSkin} />
+    return <ResultadoModo rolagem={{ ...rolagem, _nome: nome }} animando={animando} ehMeu={ehMeu} com3D={com3D} minhaSkin={minhaSkin} />
   }
   const dados = resultados?.dados || []
   const mantidos = resultados?.mantidos || []
@@ -134,8 +138,8 @@ function RolagemCard({ rolagem, animando, ehMeu, minhaSkin, nomeExibicao }) {
       </div>
 
       {!soAviso && <div className="flex flex-wrap gap-2 items-center">
-        {ehMeu ? (
-          // Minhas rolagens: dado 3D com a minha skin
+        {ehMeu && com3D ? (
+          // Minhas rolagens recentes: dado 3D com a minha skin
           dados.map((d, i) => (
             <div key={i} className="flex flex-col items-center gap-0.5">
               <Dice3D
@@ -149,7 +153,7 @@ function RolagemCard({ rolagem, animando, ehMeu, minhaSkin, nomeExibicao }) {
             </div>
           ))
         ) : (
-          // Rolagens de outros: só o resultado (valores em texto)
+          // Rolagens de outros (e as minhas antigas): só o resultado (valores em texto)
           dados.map((d, i) => (
             <span
               key={i}
@@ -201,7 +205,8 @@ export default function FeedRolagens({ mesaId, onNovaRolagem, desde = null, ate 
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState('')
   const [animandoId, setAnimandoId] = useState(null)
-  const [apelidos, setApelidos] = useState({}) // 16.6 — autor_id → apelido da mesa
+  const { membros } = useMembrosMesa(mesaId) // 16.6 — apelido da mesa no lugar do nome gravado
+  const apelidos = Object.fromEntries(membros.filter(m => m.apelido).map(m => [m.usuario_id, m.apelido]))
 
   // FV.5b — ref sempre atualizada: o handler do Realtime é fechado uma vez por
   // (re)subscrição do canal, mas o mudo/volume de sons de ação pode mudar a
@@ -209,46 +214,37 @@ export default function FeedRolagens({ mesaId, onNovaRolagem, desde = null, ate 
   const preferenciasRef = useRef(preferencias)
   useEffect(() => { preferenciasRef.current = preferencias }, [preferencias])
 
-  // Apelidos por autor (fallback para autor_nome gravado na rolagem)
-  useEffect(() => {
-    if (!mesaId) return
-    let ativo = true
-    supabase
-      .from('membros_mesa')
-      .select('usuario_id, apelido')
-      .eq('mesa_id', mesaId)
-      .then(({ data }) => {
-        if (!ativo) return
-        const m = {}
-        for (const row of data || []) if (row.apelido) m[row.usuario_id] = row.apelido
-        setApelidos(m)
-      })
-    return () => { ativo = false }
-  }, [mesaId])
-
   useEffect(() => {
     if (!mesaId) return
     setLoading(true)
 
-    let query = supabase
-      .from('rolagens')
-      .select('*')
-      .eq('mesa_id', mesaId)
-    // Fase 13.5 — janela de tempo (log de uma sessão encerrada)
-    if (desde) query = query.gte('created_at', desde)
-    if (ate) query = query.lte('created_at', ate)
+    let vivo = true
+    function carregar(reconexao = false) {
+      let query = supabase
+        .from('rolagens')
+        .select('*')
+        .eq('mesa_id', mesaId)
+      // Fase 13.5 — janela de tempo (log de uma sessão encerrada)
+      if (desde) query = query.gte('created_at', desde)
+      if (ate) query = query.lte('created_at', ate)
 
-    query
-      .order('created_at', { ascending: false })
-      .limit(50)
-      .then(({ data, error }) => {
-        if (error) setErro(error.message)
-        else setRolagens(data || [])
-        setLoading(false)
-      })
+      query
+        .order('created_at', { ascending: false })
+        .limit(50)
+        .then(({ data, error }) => {
+          if (!vivo) return
+          // falha ao reconectar não troca o feed que já está na tela por um erro
+          if (error) { if (!reconexao) setErro(error.message) }
+          else setRolagens(normalizarRolagens(data))
+          setLoading(false)
+        })
+    }
+    carregar()
 
     // Log histórico (sessão encerrada): estático, sem tempo real
-    if (!aoVivo) return
+    if (!aoVivo) return () => { vivo = false }
+
+    let jaConectou = false
 
     const channel = supabase
       .channel(`feed-${mesaId}-${idCanal}`)
@@ -260,8 +256,10 @@ export default function FeedRolagens({ mesaId, onNovaRolagem, desde = null, ate 
           table: 'rolagens',
           filter: `mesa_id=eq.${mesaId}`,
         },
-        payload => {
-          setRolagens(prev => [payload.new, ...prev.slice(0, 49)])
+        evento => {
+          const payload = { new: normalizarRolagem(evento.new) }
+          if (!payload.new) return
+          setRolagens(prev => [payload.new, ...prev.filter(r => r.id !== payload.new.id).slice(0, 49)])
           if (payload.new.autor_id !== session?.user?.id) {
             setAnimandoId(payload.new.id)
             setTimeout(() => setAnimandoId(null), 1400)
@@ -293,9 +291,13 @@ export default function FeedRolagens({ mesaId, onNovaRolagem, desde = null, ate 
           }
         }
       )
-      .subscribe()
+      .subscribe(status => {
+        if (status !== 'SUBSCRIBED') return
+        if (jaConectou) carregar(true) // RT-05: o Realtime não reenvia o que passou
+        jaConectou = true
+      })
 
-    return () => { supabase.removeChannel(channel) }
+    return () => { vivo = false; supabase.removeChannel(channel) }
   }, [mesaId, session?.user?.id, desde, ate, aoVivo])
 
   if (loading) {
@@ -339,15 +341,17 @@ export default function FeedRolagens({ mesaId, onNovaRolagem, desde = null, ate 
         </button>
       </div>
       <div className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
-        {rolagens.map(r => (
-          <RolagemCard
-            key={r.id}
-            rolagem={r}
-            animando={animandoId === r.id}
-            ehMeu={r.autor_id === session?.user?.id}
-            minhaSkin={preferencias.dado_skin}
-            nomeExibicao={apelidos[r.autor_id]}
-          />
+        {rolagens.map((r, i) => (
+          <ErrorBoundary key={r.id} fallback={null}>
+            <RolagemCard
+              rolagem={r}
+              animando={animandoId === r.id}
+              ehMeu={r.autor_id === session?.user?.id}
+              com3D={i < CARTAS_3D}
+              minhaSkin={preferencias.dado_skin}
+              nomeExibicao={apelidos[r.autor_id]}
+            />
+          </ErrorBoundary>
         ))}
       </div>
     </div>

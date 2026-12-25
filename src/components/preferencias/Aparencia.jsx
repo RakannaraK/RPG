@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { supabase } from '../../lib/supabase'
+import { enviarArquivo } from '../../lib/enviarArquivo'
 import { usePreferencias } from '../../context/PreferenciasContext'
 import { useAuth } from '../../context/AuthContext'
 import { LIMITE_SOM, extensaoDoSom, validarSom } from '../../lib/personalizacao'
@@ -45,10 +45,8 @@ export function EnvioDeSom({ campo, campoVolume, pasta, titulo, dica, rodape }) 
     setEnviando(true)
     try {
       const caminho = `${session.user.id}/sons/${pasta}-${Date.now()}.${extensaoDoSom(arquivo)}`
-      const { error } = await supabase.storage.from(BUCKET).upload(caminho, arquivo, { upsert: true, contentType: arquivo.type })
-      if (error) throw new Error(error.message)
-      const { data } = supabase.storage.from(BUCKET).getPublicUrl(caminho)
-      await salvarPreferencias({ [campo]: data.publicUrl })
+      const url = await enviarArquivo(BUCKET, caminho, arquivo, { upsert: true })
+      await salvarPreferencias({ [campo]: url })
     } catch (err) {
       setErro(err.message || t('Não foi possível enviar o som.'))
     } finally {

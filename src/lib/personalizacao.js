@@ -33,7 +33,8 @@ export const ANIMACOES = [
   { id: 'desligadas', nome: t('Desligadas'), dica: t('Tudo troca na hora.') },
 ]
 export const EFEITOS = [
-  { id: 'completos', nome: t('Completos'), dica: t('Partículas, chama arcana e luz ambiente.') },
+  { id: 'auto', nome: t('Automático'), dica: t('Completos em aparelhos bons, sutis em aparelhos fracos.') },
+  { id: 'sempre', nome: t('Completos'), dica: t('Partículas, chama arcana e luz ambiente.') },
   { id: 'sutis', nome: t('Sutis'), dica: t('Só brilho e luz, sem nada se mexendo no fundo.') },
   { id: 'desligados', nome: t('Desligados'), dica: t('Fundo liso, sem efeito nenhum.') },
 ]
@@ -49,15 +50,66 @@ const valido = (lista, id) => lista.some(x => x.id === id)
 
 /** Atributos que o site usa no <html> para aplicar a aparência. O padrão de
  *  cada opção não marca nada (o <html> fica limpo para quem não mexeu). */
-export function atributosDeAparencia({ tema, fonte, animacoes, efeitos, tamanho_texto, alto_contraste } = {}) {
+export function atributosDeAparencia({ tema, fonte, animacoes, efeitos: escolhido, tamanho_texto, alto_contraste } = {}, aparelho) {
+  const efeitos = valido(EFEITOS, escolhido) ? resolverEfeitos(escolhido, aparelho) : 'completos'
+  const reduzidos = efeitos !== 'completos' ? efeitos : null
   return {
     'data-tema': ehTemaValido(tema) && tema !== 'violeta' ? tema : null,
     'data-fonte': ehFonteValida(fonte) && fonte !== 'padrao' ? fonte : null,
     'data-animacoes': valido(ANIMACOES, animacoes) && animacoes !== 'completas' ? animacoes : null,
-    'data-efeitos': valido(EFEITOS, efeitos) && efeitos !== 'completos' ? efeitos : null,
+    'data-efeitos': reduzidos,
+    // F72 — modo leve no CSS e nos canvas (sem vidro, sem grão, sem enfeite em laço)
+    'data-leve': reduzidos ? 'sim' : null,
     'data-tamanho': valido(TAMANHOS_TEXTO, tamanho_texto) && tamanho_texto !== 'normal' ? tamanho_texto : null,
     'data-contraste': alto_contraste === true ? 'alto' : null,
   }
+}
+
+/** F72 — máquina fraca: até 4 núcleos ou 4 GB. Sem a informação, conta como boa. */
+export const maquinaFraca = (aparelho = globalThis.navigator) => aparelho?.hardwareConcurrency <= 4 || aparelho?.deviceMemory <= 4
+
+/**
+ * Nível de efeitos ('completos' | 'sutis' | 'desligados') a partir da preferência gravada.
+ * 'auto' ou nada escolhido: o que o aparelho aguenta. Escolha explícita vence.
+ * 'completos' gravado também é automático: era o padrão antigo, salvo junto com
+ * qualquer outra preferência; quem escolhe os completos hoje grava 'sempre'.
+ */
+export function resolverEfeitos(valor, aparelho) {
+  if (valor === 'sempre') return 'completos'
+  if (valor === 'sutis' || valor === 'desligados') return valor
+  return maquinaFraca(aparelho) ? 'sutis' : 'completos'
+}
+
+/** devicePixelRatio dos canvas: o da tela, até `max` (até 1 no modo leve). */
+export function dprDaTela(max) {
+  const leve = globalThis.document?.documentElement.hasAttribute('data-leve')
+  return Math.min(globalThis.devicePixelRatio || 1, leve ? 1 : max)
+}
+
+/**
+ * F72 — junta chamadas seguidas e grava só a última, `ms` depois. Todas recebem a
+ * mesma promessa; `agora()` grava o pendente na hora (página escondida).
+ */
+export function criarGravacaoAdiada(gravar, ms = 400) {
+  let pendente = null
+  function agora() {
+    const p = pendente
+    if (!p) return
+    pendente = null
+    clearTimeout(p.timer)
+    p.resolve(gravar(...p.args))
+  }
+  function agendar(...args) {
+    if (!pendente) {
+      pendente = {}
+      pendente.promessa = new Promise(resolve => { pendente.resolve = resolve })
+    }
+    clearTimeout(pendente.timer)
+    pendente.args = args
+    pendente.timer = setTimeout(agora, ms)
+    return pendente.promessa
+  }
+  return { agendar, agora }
 }
 
 /** Movimento reduzido: pedido do sistema operacional OU escolha da pessoa. */

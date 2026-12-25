@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { limparMembros } from '../../hooks/useMembrosMesa'
 import { textoVagas, validarAnuncio } from '../../lib/mesasAbertas'
 import Botao from '../ui/Botao'
 import Ilustra from '../arte/Ilustra'
@@ -53,6 +54,7 @@ export default function AnuncioMesa({ mesaId }) {
     await acao(pedido.id, async () => {
       const { error } = await supabase.rpc('responder_pedido', { p_pedido_id: pedido.id, p_aceitar: aceitar })
       if (error) throw new Error(error.message)
+      limparMembros(mesaId)
     })
   }
 

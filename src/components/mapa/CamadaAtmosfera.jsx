@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import { TIPOS_ATMOSFERA } from '../../lib/efeitosVocabulario'
 import { hexParaRgb, misturar } from '../../lib/ambiente'
 import { ehLocal, mover, nascer, opacidade, quantasParticulas, tetoParticulas, volumesDaAtmosfera } from '../../lib/atmosfera'
+import { dprDaTela } from '../../lib/personalizacao'
 import { normalizarGrade, pontoRevelado } from '../../lib/mapaEngine'
 import { criarSomAmbiente } from '../../audio/somAmbiente'
 
 const FPS = 30
+const FPS_SUTIL = 20 // efeitos sutis: é o nível de aparelho fraco
 const SOMA_DE_LUZ = ['fogo', 'brasas', 'vagalumes', 'runas']
 const acaso = (a, b) => a + Math.random() * (b - a)
 
@@ -111,10 +113,10 @@ export default function CamadaAtmosfera({ atmosfera, vista, nevoa, verTudo, dens
     const raios = new Map()  // id do relâmpago → { proximo, inicio }
     const timers = new Set()
     let w = 0, h = 0, dpr = 1, escala = 1
-    let quadro = 0, ultimo = 0, lento = 0, desligado = false
+    let quadro = 0, espera = 0, ultimo = 0, lento = 0, desligado = false
 
     function medir() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = dprDaTela(1.25) // partículas difusas não precisam de retina
       w = canvas.clientWidth; h = canvas.clientHeight
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr)
     }
@@ -144,17 +146,24 @@ export default function CamadaAtmosfera({ atmosfera, vista, nevoa, verTudo, dens
       ctx.fillRect(0, 0, w, h)
     }
 
+    // Efeitos sutis: dorme até perto do próximo desenho (pedir todos os quadros acorda a página 60 vezes
+    // por segundo). Acorda um quadro antes, porque o navegador ocioso demora um para voltar. A 30 qps
+    // essa folga não basta, os quadros falham e o "lento" abaixo desligaria o efeito sem motivo.
+    function parar() { clearTimeout(espera); cancelAnimationFrame(quadro) }
     function desenhar(agora) {
-      quadro = requestAnimationFrame(desenhar)
+      const fps = vivo.current.densidade < 1 ? FPS_SUTIL : FPS
       const dtMs = agora - ultimo
-      if (dtMs < 1000 / FPS - 2) return
+      const cedo = dtMs < 1000 / fps - 2
+      if (cedo || fps === FPS) quadro = requestAnimationFrame(desenhar)
+      else espera = setTimeout(() => { quadro = requestAnimationFrame(desenhar) }, 1000 / fps - 24)
+      if (cedo) return
       ultimo = agora
       const dt = Math.min(dtMs / 1000, 0.1)
 
-      lento = dtMs > 60 ? lento + 1 : Math.max(0, lento - 1)
+      lento = dtMs > 1350 / fps ? lento + 1 : Math.max(0, lento - 1) // 45 ms a 30 qps
       if (lento > 90) {
         if (escala > 0.5) { escala = 0.5; lento = 0 }
-        else { desligado = true; cancelAnimationFrame(quadro); ctx.clearRect(0, 0, canvas.width, canvas.height); return }
+        else { desligado = true; parar(); ctx.clearRect(0, 0, canvas.width, canvas.height); return }
       }
 
       const { atmosfera: atm, vista: v, nevoa: nv, verTudo: tudo, densidade: dens, grade: gr } = vivo.current
@@ -213,8 +222,8 @@ export default function CamadaAtmosfera({ atmosfera, vista, nevoa, verTudo, dens
       ctx.globalAlpha = 1
     }
 
-    function iniciar() { if (!desligado) { cancelAnimationFrame(quadro); ultimo = performance.now(); quadro = requestAnimationFrame(desenhar) } }
-    const visibilidade = () => (document.hidden ? cancelAnimationFrame(quadro) : iniciar())
+    function iniciar() { if (!desligado) { parar(); ultimo = performance.now(); quadro = requestAnimationFrame(desenhar) } }
+    const visibilidade = () => (document.hidden ? parar() : iniciar())
 
     medir()
     iniciar()
@@ -222,7 +231,7 @@ export default function CamadaAtmosfera({ atmosfera, vista, nevoa, verTudo, dens
     obs?.observe(canvas)
     document.addEventListener('visibilitychange', visibilidade)
     return () => {
-      cancelAnimationFrame(quadro)
+      parar()
       obs?.disconnect()
       timers.forEach(clearTimeout)
       document.removeEventListener('visibilitychange', visibilidade)

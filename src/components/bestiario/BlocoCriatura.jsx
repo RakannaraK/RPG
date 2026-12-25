@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useCampoDaFicha } from '../../hooks/useCampoDaFicha'
 import { PRESET_IDS } from '../../engines/actionSoundEngine'
 import { tocarPresetAcao } from '../../audio/actionSynth'
 import { usePreferencias } from '../../context/PreferenciasContext'
@@ -12,8 +13,8 @@ const INP = 'px-2 py-1.5 rounded-lg bg-void border border-border text-ink text-s
  */
 export default function BlocoCriatura({ ficha, isDono, onSalvar }) {
   const { preferencias } = usePreferencias()
-  const [especie, setEspecie] = useState(ficha.especie || '')
-  const [ameaca, setAmeaca] = useState(ficha.ameaca || '')
+  const [especie, setEspecie] = useCampoDaFicha(ficha.especie || '')
+  const [ameaca, setAmeaca] = useCampoDaFicha(ficha.ameaca || '')
   const [estado, setEstado] = useState('')
 
   async function salvar(patch) {

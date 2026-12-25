@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import SistemaEditor from '../components/sistema/SistemaEditor'
 import RecapSessao from '../components/mesa/RecapSessao'
 import PainelRelogios from '../components/mesa/PainelRelogios'
 import PainelMinigames from '../components/minigames/PainelMinigames'
@@ -11,12 +10,12 @@ import PainelChat from '../components/mesa/PainelChat'
 import PainelNotas from '../components/mesa/PainelNotas'
 import PainelCalendario from '../components/mesa/PainelCalendario'
 import { useChatMesa } from '../hooks/useChatMesa'
+import { limparMembros } from '../hooks/useMembrosMesa'
+import { useAoVoltar } from '../hooks/useAoVoltar'
 import { agruparPorPasta, podeEditarFicha } from '../lib/permissoesFicha'
 import { useFichas } from '../hooks/useFicha'
 import FichaCreate from '../components/ficha/FichaCreate'
 import ImportarFicha from '../components/ficha/ImportarFicha'
-import PainelBestiario from '../components/bestiario/PainelBestiario'
-import PainelEscudo from '../components/mesa/PainelEscudo'
 import RoladorGenerico from '../components/dados/RoladorGenerico'
 import FeedRolagens from '../components/dados/FeedRolagens'
 import SessaoBanner from '../components/sessao/SessaoBanner'
@@ -25,8 +24,6 @@ import MeuPerfilMesa from '../components/mesa/MeuPerfilMesa'
 import CapaMesa from '../components/mesa/CapaMesa'
 import SeletorCapa from '../components/mesa/SeletorCapa'
 import AgendaMesa from '../components/mesa/AgendaMesa'
-import PainelEnciclopedia from '../components/mesa/PainelEnciclopedia'
-import PainelCinematicas from '../components/cinematica/PainelCinematicas'
 import TrilhaMesa from '../components/mesa/TrilhaMesa'
 import XCard from '../components/mesa/XCard'
 import PainelLimites from '../components/mesa/PainelLimites'
@@ -51,6 +48,29 @@ import Esqueleto, { EsqueletoCartoes } from '../components/ui/Esqueleto'
 import CartaoFicha from '../components/mesa/CartaoFicha'
 import { capaDaMesa } from '../lib/capas'
 import { t, tn } from '../i18n'
+import ErrorBoundary from '../components/ErrorBoundary'
+
+// F72 — abas pesadas viram pedaços próprios, baixados na primeira visita
+const SistemaEditor = lazy(() => import('../components/sistema/SistemaEditor'))
+const PainelBestiario = lazy(() => import('../components/bestiario/PainelBestiario'))
+const PainelEscudo = lazy(() => import('../components/mesa/PainelEscudo'))
+const PainelEnciclopedia = lazy(() => import('../components/mesa/PainelEnciclopedia')) // leva o atlas junto
+const PainelCinematicas = lazy(() => import('../components/cinematica/PainelCinematicas'))
+
+/** Se o pedaço não baixar (saiu versão nova), a aba avisa; só recarregando ele volta. */
+function AbaPreguicosa({ children }) {
+  const falha = (
+    <div role="alert" className="py-8 space-y-3">
+      <p className="text-ink text-sm">{t('Esta aba não carregou. Pode ter saído uma versão nova do site.')}</p>
+      <Botao variante="primario" onClick={() => window.location.reload()}>{t('Tentar de novo')}</Botao>
+    </div>
+  )
+  return (
+    <ErrorBoundary fallback={falha}>
+      <Suspense fallback={<EsqueletoCartoes />}>{children}</Suspense>
+    </ErrorBoundary>
+  )
+}
 
 const TABS = ['Fichas', 'Bestiário', 'Enciclopédia', 'Dados', 'Chat', 'Resumo', 'Sistema', 'Membros']
 const TABS_GESTOR = ['Escudo', 'Cinemáticas'] // F34.3 — só mestre/co-mestre
@@ -124,6 +144,18 @@ export default function MesaPage() {
 
   const { fichas, loading: loadingFichas, refetch: refetchFichas } = useFichas(id)
 
+  const lerMembros = () => supabase
+    .from('membros_mesa')
+    .select(`role, joined_at, apelido, avatar_url, usuario:usuario_id (id, username)`)
+    .eq('mesa_id', id)
+
+  useAoVoltar(async () => {
+    const { data } = await lerMembros()
+    const meu = data?.find(m => m.usuario.id === session?.user.id)
+    if (meu) { setMembros(data); setMeuRole(meu.role) }
+    else if (data) navigate('/dashboard')
+  })
+
   useEffect(() => {
     async function fetchMesa() {
       setLoading(true)
@@ -139,10 +171,7 @@ export default function MesaPage() {
         // RLS: não-membros não recebem a linha da mesa
         if (!mesaData) throw new Error(t('Mesa não encontrada ou você não tem acesso a ela.'))
 
-        const { data: membrosData, error: membrosError } = await supabase
-          .from('membros_mesa')
-          .select(`role, joined_at, apelido, avatar_url, usuario:usuario_id (id, username)`)
-          .eq('mesa_id', id)
+        const { data: membrosData, error: membrosError } = await lerMembros()
 
         if (membrosError) throw membrosError
 
@@ -228,6 +257,7 @@ export default function MesaPage() {
         p_role: novoRole,
       })
       if (err) throw err
+      limparMembros(id)
     } catch {
       // reverte
       setMembros(prev => prev.map(m => (m.usuario.id === usuarioId ? { ...m, role: anterior } : m)))
@@ -245,6 +275,7 @@ export default function MesaPage() {
       })
       if (err) throw err
       // Reflete a nova hierarquia localmente: eu viro co-mestre, o alvo vira mestre
+      limparMembros(id)
       setMesa(prev => ({ ...prev, criador_id: novoDonoId }))
       setMeuRole('co-mestre')
       setMembros(prev => prev.map(m =>
@@ -293,6 +324,10 @@ export default function MesaPage() {
       if (err) throw err
       setMembros(prev => prev.filter(m => m.usuario.id !== membroToExpel.usuario.id))
       setMembroToExpel(null)
+      limparMembros(id)
+      // expulsar troca o convite no banco: mostra o código que vale agora
+      const { data: m } = await supabase.from('mesas').select('codigo_convite').eq('id', id).maybeSingle()
+      if (m) setMesa(prev => ({ ...prev, codigo_convite: m.codigo_convite }))
       refetchFichas() // fichas do expulso viram órfãs
     } catch (err) {
       setExpelError(err.message || t('Erro ao expulsar.'))
@@ -596,15 +631,19 @@ export default function MesaPage() {
           )}
 
           {activeTab === 'Bestiário' && (
-            <PainelBestiario
-              mesaId={id} meuId={session?.user?.id} isGestor={isGestor}
-              podeEscrever={podeEscrever}
-              onAbrir={fichaId => navigate(`/mesa/${id}/ficha/${fichaId}`)}
-            />
+            <AbaPreguicosa>
+              <PainelBestiario
+                mesaId={id} meuId={session?.user?.id} isGestor={isGestor}
+                podeEscrever={podeEscrever}
+                onAbrir={fichaId => navigate(`/mesa/${id}/ficha/${fichaId}`)}
+              />
+            </AbaPreguicosa>
           )}
 
           {activeTab === 'Enciclopédia' && (
-            <PainelEnciclopedia mesaId={id} meuId={session?.user?.id} isGestor={isGestor} verbeteInicial={params.get('verbete')} />
+            <AbaPreguicosa>
+              <PainelEnciclopedia mesaId={id} meuId={session?.user?.id} isGestor={isGestor} verbeteInicial={params.get('verbete')} />
+            </AbaPreguicosa>
           )}
 
           {activeTab === 'Dados' && (
@@ -657,10 +696,10 @@ export default function MesaPage() {
           )}
 
           {activeTab === 'Escudo' && isGestor && (
-            <PainelEscudo mesaId={id} isGestor={isGestor} />
+            <AbaPreguicosa><PainelEscudo mesaId={id} isGestor={isGestor} /></AbaPreguicosa>
           )}
 
-          {activeTab === 'Cinemáticas' && isGestor && <PainelCinematicas mesaId={id} />}
+          {activeTab === 'Cinemáticas' && isGestor && <AbaPreguicosa><PainelCinematicas mesaId={id} /></AbaPreguicosa>}
 
           {activeTab === 'Membros' && (
             <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
@@ -809,7 +848,7 @@ export default function MesaPage() {
             hidden={activeTab !== 'Sistema'} id={activeTab === 'Sistema' ? 'painel-da-mesa' : undefined}
             role="tabpanel" aria-label={t('Sistema')} className="entra-aba py-8"
           >
-            <SistemaEditor mesaId={id} isMestre={isGestor} />
+            <AbaPreguicosa><SistemaEditor mesaId={id} isMestre={isGestor} /></AbaPreguicosa>
           </div>
         )}
       </div>
@@ -915,6 +954,7 @@ export default function MesaPage() {
           <p className="text-ink-dim text-sm mt-2">
             {t('As fichas dessa pessoa ficam como')} <span className="text-amber-300">{t('órfãs')}</span>{t(': você pode apagá-las ou mantê-las depois. Ela recebe uma notificação.')}
           </p>
+          <p className="text-ink-dim text-sm mt-2">{t('O link de convite antigo deixa de valer. Para convidar outras pessoas, use o código novo.')}</p>
           {expelError && <p className="aviso-erro mt-3" role="alert">{expelError}</p>}
         </Modal>
       )}

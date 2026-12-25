@@ -152,7 +152,7 @@ export function BarraDesenho({ config, onConfig, isGestor, jogadoresDesenham, on
   const set = patch => onConfig({ ...config, ...patch })
   return (
     <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-1.5rem)]" onPointerDown={e => e.stopPropagation()}>
-      <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border bg-bg/95 backdrop-blur shadow-xl px-2 py-2">
+      <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border bg-bg/95 shadow-xl px-2 py-2">
         <button onClick={() => set({ forma: 'livre' })} className={`${BTN} ${ativoCls(config.forma === 'livre')}`} title={t('Traço livre')}>✏️</button>
         <button onClick={() => set({ forma: 'linha' })} className={`${BTN} ${ativoCls(config.forma === 'linha')}`} title={t('Linha reta')}>／</button>
         <button onClick={() => set({ forma: 'borracha' })} className={`${BTN} ${ativoCls(config.forma === 'borracha')}`} title={t('Borracha: toque num traço para apagar')}>🧽</button>
@@ -207,7 +207,7 @@ export function BarraFerramentas({ ferramenta, onFerramenta, podeDesenhar, isGes
   ].filter(Boolean)
   return (
     <div className="absolute left-3 top-1/2 -translate-y-1/2 z-10" onPointerDown={e => e.stopPropagation()}>
-      <div className="flex flex-col gap-1 rounded-xl border border-border bg-bg/90 backdrop-blur shadow-xl p-1 max-h-[calc(100dvh-8rem)] overflow-y-auto">
+      <div className="flex flex-col gap-1 rounded-xl border border-border bg-bg/95 shadow-xl p-1 max-h-[calc(100dvh-8rem)] overflow-y-auto">
         {itens.map(it => (
           <button
             key={it.id}
