@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useId, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { t } from '../i18n'
 
@@ -33,16 +33,24 @@ export function useFichas(mesaId, tipo = 'personagem') {
   return { fichas, loading, error, refetch: fetchFichas }
 }
 
+/** O aviso do banco traz algo diferente do que está na tela? As datas mudam sozinhas e não contam. */
+export const mudouDeFora = (naTela, nova) => Object.keys(nova).some(k =>
+  k !== 'updated_at' && k !== 'created_at' && JSON.stringify(nova[k]) !== JSON.stringify(naTela[k]))
+
 export function useFicha(fichaId) {
   const [ficha, setFicha] = useState(null)
   const [valoresAtributos, setValoresAtributos] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const idCanal = useId().replace(/[^a-zA-Z0-9]/g, '')
+  const naTela = useRef(null)
+  const leituras = useRef({ pedidas: 0, mostrada: 0 })
 
   // `naVolta`: releitura ao voltar para a aba. Se falhar (rede ainda voltando), a
   // ficha continua na tela em vez de virar mensagem de erro.
   const fetchFicha = useCallback(async (naVolta = false) => {
     if (!fichaId) return
+    const vez = ++leituras.current.pedidas
     setLoading(true)
     setError(null)
     try {
@@ -65,6 +73,10 @@ export function useFicha(fichaId) {
         (a, b) => (a.atributo?.ordem || 0) - (b.atributo?.ordem || 0)
       )
 
+      // resposta atrasada não passa por cima de uma leitura mais nova
+      if (vez < leituras.current.mostrada) return
+      leituras.current.mostrada = vez
+      naTela.current = fichaData
       setFicha(fichaData)
       setValoresAtributos(sorted)
     } catch (err) {
@@ -75,6 +87,39 @@ export function useFicha(fichaId) {
   }, [fichaId])
 
   useEffect(() => { fetchFicha() }, [fetchFicha])
+
+  // F73 — dano da sessão e edição de outra pessoa aparecem com a ficha aberta. O aviso só diz
+  // "olhe de novo": o valor vem do banco. Assim o eco atrasado do próprio clique não devolve um
+  // valor velho, e a gravação que esta tela já releu não custa outra consulta.
+  useEffect(() => {
+    if (!fichaId) return
+    let timer = null
+    let aviso = {}
+    let relerJa = false
+    let jaConectou = false
+    const conferir = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (naTela.current && (relerJa || mudouDeFora(naTela.current, aviso))) fetchFicha(true)
+        aviso = {}
+        relerJa = false
+      }, 400)
+    }
+    const canal = supabase
+      .channel(`ficha-${fichaId}-${idCanal}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'fichas', filter: `id=eq.${fichaId}` }, evento => {
+        // coluna grande que não mudou não vem no aviso, e aviso grande demais vem vazio, com `errors`
+        aviso = { ...aviso, ...evento.new }
+        if (evento.errors?.length) relerJa = true
+        conferir()
+      })
+      .subscribe(status => {
+        if (status !== 'SUBSCRIBED') return
+        if (jaConectou) { relerJa = true; conferir() } // o que mudou enquanto a conexão caiu não chega mais
+        jaConectou = true
+      })
+    return () => { clearTimeout(timer); supabase.removeChannel(canal) }
+  }, [fichaId, idCanal, fetchFicha])
 
   return { ficha, valoresAtributos, loading, error, refetch: fetchFicha }
 }

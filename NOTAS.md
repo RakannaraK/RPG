@@ -6,9 +6,9 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 ## Estado
 
 - Site de fichas de RPG + mesa virtual. React + Vite, JavaScript puro (sem TypeScript), Tailwind v3, Supabase (Postgres, RLS, Realtime, Storage), three + cannon-es (dados 3D), Vitest.
-- Publicado: GitHub `RakannaraK/RPG`, deploy no Render a partir do `main`. Último commit de fase no ar: `b0a74ab` (F71), enviado em 2026-12-11.
-- Números da última conferência (F72): 1189 testes passando, lint 0 erros (99 avisos antigos), build ok.
-- Todos os SQLs de `sql/` até os dois da F72 já foram rodados no Supabase (F72 em 2026-12-25, conferida como membro comum).
+- Publicado: GitHub `RakannaraK/RPG`, deploy no Render a partir do `main`. Último commit de fase no ar: `5b56d91` (F72), enviado em 2026-12-25.
+- Números da última conferência (F73): 1194 testes passando, lint 0 erros (99 avisos antigos), build ok.
+- Todos os SQLs de `sql/` até o da F73 já foram rodados no Supabase (F73 em 2026-12-26).
 - Fases recentes (spec de cada uma em `docs/`, com seção "Como ficou"):
   - F52 redesign completo (componentes em `src/components/ui/`).
   - F53 combate em área · F54 árvore de habilidades com pontos · F55 painel "Continuar" · F56 tema padrão "Tinta e Brasa".
@@ -25,11 +25,14 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 - F70 PUBLICADA (2026-12-11; `docs/FASE70_MESA_DO_GRUPO.md`), inspirada no Syncord: chamada com "Modo mesa" (mestre na cabeceira, que vem de `membros_mesa` e não da presença; faixa no celular; escolha em `dp-chamada-modo`), "Tela" (compartilhar tela pelo mesmo transmissor de vídeo, sem som), clicar no quadro amplia; rolagens dentro do chat (`hooks/useRolagensMesa.js`, `linhaDoTempo` em `lib/chatMesa.js`); "Instalar o app" (`lib/instalarApp.js`, `ui/ComoInstalar.jsx`, no menu e na pergunta "Funciona no celular?"). Conferido no navegador com servidor de tempo real simulado (`page.routeWebSocket`). Análise de concorrência e propostas em `docs/ANALISE_CONCORRENCIA_2026-12.md`.
 - F71 PUBLICADA (2026-12-11; `docs/FASE71_DISCORD_E_MODELOS.md`), propostas da análise de concorrência: rolagens no canal do Discord por webhook (`sql/fase71_discord_webhook.sql` rodado e testado por papel; envio pelo banco com `pg_net`, o link só o gestor lê; `PainelDiscord.jsx` na aba Membros); modelo "Fantasia 5e (SRD 5.1)" (`src/templates/fantasia5e.js`, sem a marca D&D, atribuição CC-BY na descrição; criação real testada); "Entrar com Discord" (só com `VITE_LOGIN_DISCORD=1`); importar personagem 5e do Foundry pelo "Importar ficha" (`lib/importarFoundry.js`). Guias para o dono: `docs/PLAY_STORE.md`, `docs/DISCORD_ATIVIDADE.md`.
 - F72 PUBLICADA (2026-12-25; `docs/FASE72_DESEMPENHO.md`, com números e "Como ficou"): menos consultas (a sessão aplica o evento do tempo real em vez de consultar), modo leve automático para PC fraco, canal único e privado do mapa, e tetos de segurança no banco. Os dois SQLs (`sql/fase72_*.sql`) foram aplicados e testados como membro comum.
+- F73 PUBLICADA (2026-12-26; `docs/FASE73_PONTAS_SOLTAS.md`): estados no card da sessão, ficha aberta em tempo real, retrato vira a foto da ficha, "Seus arquivos" em Preferências (apaga o que está sem uso), canal da sessão privado. `sql/fase73_ligacoes.sql` aplicado e conferido em 26/12.
 - F68 (2026-11-19): o responsável por uma criatura privada no combate (F53) lê os itens e os atributos dela enquanto o combate está ativo (`sql/fase68_responsavel_no_combate.sql`, rodado e testado). Detalhes no fim de `docs/FASE67_BUSCA_ESCUDO_TURN.md`.
   - O limite de uso de 5 horas do plano interrompe os executores. Rodar 2 ou 3 de cada vez e retomar pelo id com SendMessage.
 
 ## Decisões (não reabrir sem pedido do usuário)
 
+- Arquivo do Storage só sai com ação da pessoa e depois de o banco confirmar que nada o usa (`meus_arquivos`); sem limpeza automática (F73).
+- Na ficha aberta, o aviso do tempo real só manda reler; não aplicar o valor do aviso (eco atrasado, relógios diferentes) (F73).
 - Sem TypeScript, sem biblioteca de UI, sem dependência nova para o que poucas linhas resolvem.
 - Zero arquivo de imagem ou áudio no repositório (F37): tudo procedural (canvas, SVG, Web Audio).
 - Interface em português. Cores só por token (`bg-void`, `border-border`, `text-ink`, `text-ink-dim`, `accent-*`, `harm/ok/warn/temp`). Botão de acento usa `text-sobre-acento`, nunca `text-white`.
@@ -99,6 +102,8 @@ Leia este arquivo antes de qualquer outro. Atualize ao fim de cada etapa. Limite
 
 ## Armadilhas
 
+- Lint, testes, build, Chrome e Postgres ao mesmo tempo esgotam a memória (node cai com `OnFatalError`): fechar o navegador de teste antes e usar `--maxWorkers=2`.
+- Copiar `config_layout` campo por campo esconde recurso novo: passar inteiro (`pacoteDoSistema`).
 - Gatilho BEFORE que mede `pg_column_size(NEW)` regrava as colunas grandes a cada UPDATE (55 KB para mudar a vida). Medir `ROW(NEW.*)`.
 - DELETE no tempo real só traz o `id` e não aceita filtro: linha filha apagada avisa por `fichas.updated_at`.
 - O eco da própria gravação pode chegar depois da gravação seguinte: mesclar volta o estado (perdia traço de névoa).

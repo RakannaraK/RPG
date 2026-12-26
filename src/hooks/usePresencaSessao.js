@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext'
 /**
  * Fase 13.2 — presença na sessão via Supabase Realtime Presence.
  *
- * Cada cliente que abre a SessaoPage entra no canal `sessao-${sessaoId}` e
+ * Cada cliente que abre a SessaoPage entra no canal PRIVADO `sessao:${sessaoId}`
+ * (F73 — só membro da mesa entra; regra em `posso_entrar_na_chamada`) e
  * publica sua presença (id, nome). O estado é deduplicado por usuário (a chave
  * de presença é o user.id), então várias abas do mesmo usuário contam como uma
  * pessoa (com `conexoes` = nº de abas). Cleanup remove o canal ao desmontar.
@@ -48,18 +49,24 @@ export function usePresencaSessao(sessaoId, mesaId) {
         } catch { /* segue p/ fallback */ }
       }
       nome = nome || 'Jogador'
+      const topico = `sessao:${sessaoId}`
+      await supabase.realtime.setAuth()
+      // voltar à mesma sessão antes do removeChannel terminar devolveria o canal velho
+      const velho = supabase.getChannels().find(c => c.topic === `realtime:${topico}`)
+      if (velho) await supabase.removeChannel(velho)
       if (cancelled) return
 
-      channel = supabase.channel(`sessao-${sessaoId}`, {
-        config: { presence: { key: userId } },
+      channel = supabase.channel(topico, {
+        config: { private: true, presence: { key: userId } },
       })
 
       channel.on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState()
         const lista = Object.entries(state).map(([key, metas]) => ({
           id: key,
-          nome: metas[0]?.nome || 'Jogador',
-          avatar: metas[0]?.avatar || null,
+          // vem do navegador do outro: só texto vai para a tela
+          nome: (typeof metas[0]?.nome === 'string' && metas[0].nome.slice(0, 80)) || 'Jogador',
+          avatar: typeof metas[0]?.avatar === 'string' ? metas[0].avatar : null,
           conexoes: metas.length,
         }))
         setConectados(lista)
@@ -72,7 +79,7 @@ export function usePresencaSessao(sessaoId, mesaId) {
       })
     }
 
-    setup()
+    setup().catch(() => {}) // sem canal, a sessão segue sem a lista de quem está online
 
     return () => {
       cancelled = true

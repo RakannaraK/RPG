@@ -401,7 +401,8 @@ export function agregarDefesas(modificadores) {
   const vulnerabilidades = new Set()
 
   for (const mod of modificadores) {
-    const tipo = (mod.alvo || mod.valor || '').toLowerCase().trim()
+    // a lista traz TODOS os efeitos: num "vida máxima −3" o valor é número, não texto
+    const tipo = String(mod.alvo || mod.valor || '').toLowerCase().trim()
     if (!tipo) continue
     if (mod.tipo === 'resistencia')     resistencias.add(tipo)
     if (mod.tipo === 'imunidade')       imunidades.add(tipo)

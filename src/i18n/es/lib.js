@@ -561,6 +561,6 @@ export default {
   'Automático': 'Automático',
   'Completos em aparelhos bons, sutis em aparelhos fracos.': 'Completos en equipos buenos, sutiles en equipos modestos.',
   'Dados demais numa rolagem só (máximo 500).': 'Demasiados dados en una sola tirada (máximo 500).',
-  'Seu espaço de arquivos está cheio (100 MB). Apague cenas do mapa ou imagens da galeria das fichas para enviar novas.': 'Tu espacio de archivos está lleno (100 MB). Borra escenas del mapa o imágenes de la galería de las fichas para subir nuevas.',
+  'Seu espaço de arquivos está cheio (100 MB). Apague cenas do mapa ou imagens que não usa mais e depois limpe os arquivos sem uso em Preferências.': 'Tu espacio de archivos está lleno (100 MB). Borra escenas del mapa o imágenes que ya no uses y luego limpia los archivos sin uso en Preferencias.',
   'Convidado não envia arquivos. Crie uma conta para enviar.': 'Los invitados no pueden subir archivos. Crea una cuenta para subir.',
 };

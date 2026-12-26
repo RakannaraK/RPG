@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { ANIMACOES, EFEITOS, FONTES, TAMANHOS_TEXTO, TEMAS } from '../../lib/personalizacao'
 import { EnvioDeSom, Escolha } from './Aparencia'
+import MeusArquivos from './MeusArquivos'
 import { perfilMudou } from '../../hooks/usePerfil'
 import { useToast } from '../ui/Toast'
 import Botao from '../ui/Botao'
@@ -132,6 +133,9 @@ export default function PreferenciasModal({ onFechar }) {
         <select value={idiomaAtual()} onChange={e => trocarIdioma(e.target.value)} className="campo w-full sm:w-72" aria-label={t('Idioma')}>
           {IDIOMAS.map(i => <option key={i.id} value={i.id}>{i.nome}</option>)}
         </select>
+      </Bloco>
+      <Bloco titulo={t('Seus arquivos')} dica={t('Imagens e sons que você enviou, em todas as mesas. O limite é de 100 MB por pessoa.')}>
+        <MeusArquivos />
       </Bloco>
       </div>
     ),

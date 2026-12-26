@@ -561,6 +561,6 @@ export default {
   'Automático': 'Automatic',
   'Completos em aparelhos bons, sutis em aparelhos fracos.': 'Complete on good devices, subtle on weaker ones.',
   'Dados demais numa rolagem só (máximo 500).': 'Too many dice in a single roll (500 at most).',
-  'Seu espaço de arquivos está cheio (100 MB). Apague cenas do mapa ou imagens da galeria das fichas para enviar novas.': 'Your file space is full (100 MB). Delete map scenes or character gallery images to upload new ones.',
+  'Seu espaço de arquivos está cheio (100 MB). Apague cenas do mapa ou imagens que não usa mais e depois limpe os arquivos sem uso em Preferências.': 'Your file space is full (100 MB). Delete map scenes or images you no longer use, then clear unused files in Preferences.',
   'Convidado não envia arquivos. Crie uma conta para enviar.': 'Guests cannot upload files. Create an account to upload.',
 };

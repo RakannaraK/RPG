@@ -33,7 +33,8 @@ export function useComunidade() {
     setCarregando(false)
   }, [meuId])
 
-  useEffect(() => { carregar() }, [carregar])
+  // visitante lê pela função pública (ComunidadePage); a tabela recusa quem não tem conta
+  useEffect(() => { if (meuId) carregar() }, [meuId, carregar])
 
   async function publicar({ tipo, titulo, descricao, etiquetas, conteudo, imagem_url, creditos }) {
     const dados = {

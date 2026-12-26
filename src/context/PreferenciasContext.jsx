@@ -79,7 +79,7 @@ export function PreferenciasProvider({ children }) {
     }
     const temaMudou = html.getAttribute('data-tema') !== atributos['data-tema']
     if (temaMudou && !html.hasAttribute('data-movimento') && document.startViewTransition) {
-      document.startViewTransition(aplicar)
+      document.startViewTransition(aplicar).ready.catch(() => {}) // outra troca logo em seguida cancela esta
     } else aplicar()
     try {
       localStorage.setItem(CHAVE_APARENCIA, JSON.stringify(Object.fromEntries(CAMPOS_APARENCIA.map(c => [c, preferencias[c]]))))

@@ -162,10 +162,6 @@ Armadilha que a revisão pegou: medir `pg_column_size(NEW)` num gatilho BEFORE r
 - Dono, no Render: `Permissions-Policy` (hoje bloqueia câmera e microfone; sem microfone ninguém entra na chamada) e cache de `/assets/*`. Textos prontos em
   `docs/SEGURANCA_AUDITORIA_2026-09.md`.
 - Dono: publicar de novo a Edge Function `turn-credenciais` (credencial de 5 h no lugar de 12 h), se o TURN já estiver no ar.
-- Imagens de verbete, cinemática, item e avatar trocado ficam no Storage depois de apagadas e contam na cota. Uma limpeza de
-  arquivos sem uso precisa conferir fichas duplicadas, que dividem a mesma imagem.
 - O Realtime ainda aceita canais públicos de quem tem a chave pública. Fechar exige tornar privados os canais que restam.
-- `useCardsDaMesa` não passa `config_layout.estados`: estados da F24.4 (Fome etc.) não aparecem nem contam no card da sessão.
-- A página da ficha não ouve o tempo real. Se ela ficar visível em outra tela enquanto o mestre aplica dano no mapa, salvar a
-  vida ainda grava por cima. Com a aba escondida, já relê na volta.
+- Resolvidos na F73: imagens sem uso no Storage, estados no card da sessão, ficha aberta sem tempo real (`docs/FASE73_PONTAS_SOLTAS.md`).
 - Limpeza de rolagens antigas (apaga dados): decisão do dono.

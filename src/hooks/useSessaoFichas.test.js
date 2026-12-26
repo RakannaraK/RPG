@@ -25,7 +25,7 @@ vi.mock('../lib/supabase', () => {
   }
   return { supabase: { from, channel, removeChannel: c => { c.removido = true } } }
 })
-const { acompanharFichas, montarCards } = await import('./useSessaoFichas')
+const { acompanharFichas, montarCards, pacoteDoSistema } = await import('./useSessaoFichas')
 
 const heroi = { id: 'h', mesa_id: 'm', tipo_ficha: 'personagem', nome_personagem: 'Aria', hp_atual: 10, hp_maximo: 10, notas: 'longas' }
 const mago = { ...heroi, id: 'g', nome_personagem: 'Galdor' }
@@ -169,5 +169,16 @@ describe('acompanharFichas', () => {
     await passar(1000)
     expect(consultas).toHaveLength(0)
     expect(canais.every(c => c.removido)).toBe(true)
+  })
+  it('estado do sistema (Fome) aparece no card com o aviso e o efeito da faixa', async () => {
+    await responder([heroi], { estados_ficha: [{ ficha_id: 'h', estado_id: 'fome', valor: 4 }] })
+    const sistema = pacoteDoSistema({
+      estados: [{ id: 'fome', nome: 'Fome', min: 0, max: 5, efeitos_por_faixa: [
+        { de: 4, ate: 5, aviso: 'Faminto', modificadores: [{ id: 'x', tipo: 'vida_max', operacao: 'somar', valor: -3 }] },
+      ] }],
+    }, { racas: [], classes: [], habilidades: [], atributos: [], pericias: [], pools: [] })
+    const [card] = montarCards(dados, sistema)
+    expect(card.estados).toMatchObject([{ nome: 'Fome', valor: 4, aviso: 'Faminto' }])
+    expect(card.hpMax).toBe(7)
   })
 })

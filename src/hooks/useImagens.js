@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
-import { redimensionarImagem, extensaoDe } from '../lib/imageUtils'
-import { enviarArquivo } from '../lib/enviarArquivo'
+import { caminhoNoBucket, redimensionarImagem, extensaoDe } from '../lib/imageUtils'
+import { apagarSeSolto, enviarArquivo } from '../lib/enviarArquivo'
 import { t } from '../i18n'
 
 export function useImagens(fichaId) {
@@ -58,14 +58,10 @@ export function useImagens(fichaId) {
       .delete()
       .eq('id', imagem.id)
     if (dbErr) throw dbErr
-
-    try {
-      const url = new URL(imagem.url)
-      const match = url.pathname.match(/\/fichas-imagens\/(.+)$/)
-      if (match) {
-        await supabase.storage.from('fichas-imagens').remove([match[1]])
-      }
-    } catch { /* remoção do storage é best-effort */ }
+    // Uma cópia da ficha ou uma publicação pode usar a mesma imagem: aí o arquivo fica.
+    // Se a conferência falhar, ele aparece em Preferências → Seus arquivos.
+    const caminho = caminhoNoBucket(imagem.url)
+    if (caminho) apagarSeSolto(caminho).catch(() => {})
 
     await fetchImagens()
   }
